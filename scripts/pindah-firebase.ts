@@ -118,10 +118,17 @@ async function main() {
       throw new Error(`${name}: terbaca ${snap.size} dari ${serverCount} dokumen di server lama - dihentikan.`);
     }
     expected[name] = serverCount;
-    const existing = new Set<string>();
-    if (noOverwrite) (await getDocsFromServer(collection(newDb, name))).forEach(d => existing.add(d.id));
+    // Mode tanpa-timpa: dokumen di project baru dipertahankan HANYA kalau lebih baru (updatedAt)
+    // daripada versi di project lama. Salinan lama dari localStorage perangkat (kadang fotonya
+    // sudah "disederhanakan") tetap ditimpa dengan versi lengkap dari server lama.
+    const existing = new Map<string, string>();
+    if (noOverwrite) (await getDocsFromServer(collection(newDb, name))).forEach(d => existing.set(d.id, String(d.data().updatedAt || '')));
     for (const d of snap.docs) {
-      if (existing.has(d.id)) { skipped++; continue; }
+      if (existing.has(d.id)) {
+        const newer = existing.get(d.id)!;
+        const older = String(d.data().updatedAt || '');
+        if (newer && newer > older) { skipped++; continue; }
+      }
       let data = d.data();
       bytesBefore += JSON.stringify(data).length;
       if (PHOTO_COLLS.has(name)) {
@@ -141,13 +148,13 @@ async function main() {
       await writer.set([name, d.id], data);
     }
     await writer.flush();
-    console.log(`✓ ${name}: ${snap.size} dokumen${existing.size ? ` (${existing.size} sudah ada, dilewati)` : ''}`);
+    console.log(`✓ ${name}: ${snap.size} dokumen${existing.size ? ` (${existing.size} sudah ada di project baru)` : ''}`);
   }
   await writer.flush();
 
   console.log(`\nFoto dipisah: ${photosWritten.size} foto (${mb(photoBytes)})`);
   console.log(`Ukuran data utama: ${mb(bytesBefore)} -> ${mb(bytesAfter)}`);
-  console.log(`Total ditulis ke project baru: ${writer.written} dokumen${skipped ? `, ${skipped} dilewati karena sudah ada` : ''}\n`);
+  console.log(`Total ditulis ke project baru: ${writer.written} dokumen${skipped ? `, ${skipped} dilewati karena versi di project baru lebih baru` : ''}\n`);
 
   console.log('Mencocokkan jumlah dokumen...');
   const counted: Record<string, number> = {};
