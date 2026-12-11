@@ -1,4 +1,5 @@
 import { Aset, PengaturanSekolah, KategoriAset, KondisiAset } from '../types';
+import { localDate } from './localDate';
 
 export type KibType = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 
@@ -787,7 +788,7 @@ export function processImportedKibRows(
       hargaPerolehan,
       fotoUrl: '',
       catatan: rowObj.catatan || '',
-      tanggalRegister: new Date().toISOString().split('T')[0],
+      tanggalRegister: localDate(),
       serialNumber: rowObj.serialNumber || '',
       kodeBarangBmd: rowObj.kodeBarangBmd || config.kodeBarangBmd,
       nomorRegisterBmd: nomorRegister,

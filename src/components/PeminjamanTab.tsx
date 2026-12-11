@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Aset, Peminjaman, PengaturanSekolah } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { BookOpen, Search, Plus, CheckCircle, Clock, Calendar, User, Info, X, Camera } from 'lucide-react';
+import { localDate } from '../utils/localDate';
 
 interface PeminjamanTabProps {
   peminjamans: Peminjaman[];
@@ -28,8 +29,8 @@ export default function PeminjamanTab({
     namaAset: '',
     namaPeminjam: '',
     jabatanPeminjam: 'Guru',
-    tanggalPinjam: new Date().toISOString().split('T')[0],
-    tanggalTargetKembali: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // Default 2 days
+    tanggalPinjam: localDate(),
+    tanggalTargetKembali: localDate(new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)), // Default 2 days
     jumlahPinjam: 1,
     keterangan: ''
   });
@@ -38,7 +39,7 @@ export default function PeminjamanTab({
     const updated: Peminjaman = {
       ...loan,
       status: 'Kembali',
-      tanggalKembaliAktual: new Date().toISOString().split('T')[0]
+      tanggalKembaliAktual: localDate()
     };
     await onSavePeminjaman(updated);
   };
@@ -75,8 +76,8 @@ export default function PeminjamanTab({
       namaAset: firstAset?.nama || '',
       namaPeminjam: '',
       jabatanPeminjam: 'Guru',
-      tanggalPinjam: new Date().toISOString().split('T')[0],
-      tanggalTargetKembali: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      tanggalPinjam: localDate(),
+      tanggalTargetKembali: localDate(new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)),
       jumlahPinjam: 1,
       keterangan: ''
     });

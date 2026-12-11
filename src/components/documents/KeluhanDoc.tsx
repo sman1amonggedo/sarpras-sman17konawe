@@ -31,6 +31,7 @@ import {
   Send,
   Building
 } from 'lucide-react';
+import { localDate } from '../../utils/localDate';
 
 interface Props {
   pengaturan: PengaturanSekolah;
@@ -85,7 +86,7 @@ export default function KeluhanDoc({ pengaturan, keluhanList, onRefresh, masterR
     tanggapanSarpras: '',
     petugasPenanggungJawab: pengaturan.namaPetugasSarpras || 'Nursamsi Muslim Widuri, S.Pd.',
     estimasiBiaya: 0,
-    tanggalTindakLanjut: new Date().toISOString().split('T')[0],
+    tanggalTindakLanjut: localDate(),
     catatanHasil: ''
   });
 
@@ -154,7 +155,7 @@ export default function KeluhanDoc({ pengaturan, keluhanList, onRefresh, masterR
     const newId = `KLH-${new Date().getFullYear()}-${String(keluhanList.length + 1).padStart(4, '0')}`;
     const newItem: KeluhanSarpras = {
       id: newId,
-      tanggal: new Date().toISOString().split('T')[0],
+      tanggal: localDate(),
       namaPelapor: form.namaPelapor || '',
       jabatanPelapor: form.jabatanPelapor as any || 'Guru',
       lokasiRuang: form.lokasiRuang || 'Ruang Kelas',
@@ -188,8 +189,8 @@ export default function KeluhanDoc({ pengaturan, keluhanList, onRefresh, masterR
       tanggapanSarpras: item.tanggapanSarpras || '',
       petugasPenanggungJawab: item.petugasPenanggungJawab || pengaturan.namaPetugasSarpras || 'Nursamsi Muslim Widuri, S.Pd.',
       estimasiBiaya: item.estimasiBiaya || 0,
-      tanggalTindakLanjut: item.tanggalTindakLanjut || new Date().toISOString().split('T')[0],
-      tanggalSelesai: item.tanggalSelesai || (item.status === 'Selesai' ? new Date().toISOString().split('T')[0] : ''),
+      tanggalTindakLanjut: item.tanggalTindakLanjut || localDate(),
+      tanggalSelesai: item.tanggalSelesai || (item.status === 'Selesai' ? localDate() : ''),
       catatanHasil: item.catatanHasil || ''
     });
     setIsActionModalOpen(true);
@@ -207,7 +208,7 @@ export default function KeluhanDoc({ pengaturan, keluhanList, onRefresh, masterR
       petugasPenanggungJawab: actionForm.petugasPenanggungJawab,
       estimasiBiaya: Number(actionForm.estimasiBiaya) || 0,
       tanggalTindakLanjut: actionForm.tanggalTindakLanjut,
-      tanggalSelesai: actionForm.status === 'Selesai' ? (actionForm.tanggalSelesai || new Date().toISOString().split('T')[0]) : actionForm.tanggalSelesai,
+      tanggalSelesai: actionForm.status === 'Selesai' ? (actionForm.tanggalSelesai || localDate()) : actionForm.tanggalSelesai,
       catatanHasil: actionForm.catatanHasil
     };
 

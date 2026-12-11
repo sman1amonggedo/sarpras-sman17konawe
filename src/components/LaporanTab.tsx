@@ -9,6 +9,7 @@ import { FileText, Printer, FileSpreadsheet, Download, Info, CheckCircle, Databa
 import { SULTRA_LOGO_BASE64, SCHOOL_LOGO_BASE64 } from '../assets/logoBase64';
 import { getKibConfig, formatAsetKibRow, getKirConfig, formatKirRow } from '../utils/kibReportHelper';
 import BlankoKibDoc from './documents/BlankoKibDoc';
+import { localDate } from '../utils/localDate';
 
 interface MonthlyBackup {
   id: string;
@@ -261,7 +262,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
     const rangeLabel = kibStartDate || kibEndDate ? `_${kibStartDate || 'Awal'}_sd_${kibEndDate || 'Akhir'}` : '';
-    link.setAttribute('download', `KIB_${selectedKibType}_${(pengaturan.namaSekolah || 'SMA_Negeri_17_Konawe').replace(/\s+/g, '_')}${rangeLabel}_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `KIB_${selectedKibType}_${(pengaturan.namaSekolah || 'SMA_Negeri_17_Konawe').replace(/\s+/g, '_')}${rangeLabel}_${localDate()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -279,7 +280,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `KIR_${selectedRuang.replace(/\s+/g, '_')}_${(pengaturan.namaSekolah || 'SMA_Negeri_17_Konawe').replace(/\s+/g, '_')}_Permendagri47_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `KIR_${selectedRuang.replace(/\s+/g, '_')}_${(pengaturan.namaSekolah || 'SMA_Negeri_17_Konawe').replace(/\s+/g, '_')}_Permendagri47_${localDate()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -350,7 +351,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Buku_Induk_Barang_Inventaris_BIBI_${(pengaturan.namaSekolah || 'SMA_Negeri_17_Konawe').replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `Buku_Induk_Barang_Inventaris_BIBI_${(pengaturan.namaSekolah || 'SMA_Negeri_17_Konawe').replace(/\s+/g, '_')}_${localDate()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -658,7 +659,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
       doc.setFont('times', 'normal');
       doc.text(`NIP. ${pengaturan.nipPetugasSarpras || '....................................................'}`, colRightX, signY + 28);
 
-      const fileName = `Buku_Induk_Barang_Inventaris_BIBI_${(pengaturan.namaSekolah || 'SMA_Negeri_17_Konawe').replace(/\s+/g, '_')}_${bibiPaperType}_${new Date().toISOString().split('T')[0]}.pdf`;
+      const fileName = `Buku_Induk_Barang_Inventaris_BIBI_${(pengaturan.namaSekolah || 'SMA_Negeri_17_Konawe').replace(/\s+/g, '_')}_${bibiPaperType}_${localDate()}.pdf`;
       doc.save(fileName);
       return;
     }
@@ -832,7 +833,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
       doc.text(`NIP. ${pengaturan.nipPetugasSarpras || '....................................................'}`, colRightX, signY + 28);
 
       const rangeTag = kibStartDate || kibEndDate ? `_${kibStartDate || 'Awal'}_sd_${kibEndDate || 'Akhir'}` : '';
-      const fileName = `KIB_${selectedKibType}_${(pengaturan.namaSekolah || 'SMA_Negeri_17_Konawe').replace(/\s+/g, '_')}${rangeTag}_${kibPaperType}_${new Date().toISOString().split('T')[0]}.pdf`;
+      const fileName = `KIB_${selectedKibType}_${(pengaturan.namaSekolah || 'SMA_Negeri_17_Konawe').replace(/\s+/g, '_')}${rangeTag}_${kibPaperType}_${localDate()}.pdf`;
       doc.save(fileName);
       return;
     }
@@ -1297,7 +1298,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
 
     // Save report file
     const fileSuffix = reportType === 'inventaris_aktif' ? 'rekap_aktif' : 'pemusnahan_aset';
-    doc.save(`ESARPRAS_LAPORAN_${fileSuffix}_${new Date().toISOString().split('T')[0]}.pdf`);
+    doc.save(`ESARPRAS_LAPORAN_${fileSuffix}_${localDate()}.pdf`);
   };
 
   const filteredAuditLogs = auditLogs.filter(log => {
@@ -1374,7 +1375,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
         margin: { left: 15, right: 15 }
       });
 
-      doc.save(`Audit_Trail_Sarpras_${new Date().toISOString().slice(0, 10)}.pdf`);
+      doc.save(`Audit_Trail_Sarpras_${localDate()}.pdf`);
     } catch (e) {
       console.error('Gagal mengeksport PDF Audit Trail:', e);
       alert('Gagal mengeksport PDF Audit Trail.');
@@ -1396,7 +1397,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Audit_Trail_Sarpras_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `Audit_Trail_Sarpras_${localDate()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

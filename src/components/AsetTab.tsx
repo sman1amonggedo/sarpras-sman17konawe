@@ -11,6 +11,7 @@ import {
   Hash, DollarSign, BookOpen, Wrench, HardHat, FileSpreadsheet, Check, FolderOpen,
   Sparkles, Wand2, Download, Upload, Scissors, MoveRight
 } from 'lucide-react';
+import { localDate } from '../utils/localDate';
 
 // Referensi Jenis Barang & Kodefikasi BMD (Permendagri No. 108 Tahun 2016 - Golongan.Bidang.Kelompok
 // terverifikasi dari lampiran resmi; 2 segmen terakhir/SubKelompok mengikuti Permendagri 47/2021 Pasal 3
@@ -218,7 +219,7 @@ export default function AsetTab({
   const [selectedAsetForMaintenance, setSelectedAsetForMaintenance] = useState<Aset | null>(null);
   const [isSavingMaintenance, setIsSavingMaintenance] = useState(false);
   const [maintenanceForm, setMaintenanceForm] = useState<Partial<LogPemeliharaan>>({
-    tanggal: new Date().toISOString().slice(0, 10),
+    tanggal: localDate(),
     jenisPerawatan: 'Perbaikan/Servis',
     deskripsi: '',
     biaya: undefined,
@@ -500,7 +501,7 @@ export default function AsetTab({
       hargaPerolehan: 0,
       fotoUrl: '',
       catatan: '',
-      tanggalRegister: new Date().toISOString().split('T')[0],
+      tanggalRegister: localDate(),
       serialNumber: ''
     };
 
@@ -511,8 +512,8 @@ export default function AsetTab({
       baseResult.hakTanah = 'Hak Pakai';
       baseResult.nomorSertifikat = `HP-DIKBUD/${yr}/${paddingId}`;
       baseResult.nomorSertifikatTanah = `HP-DIKBUD/${yr}/${paddingId}`;
-      baseResult.tanggalSertifikat = new Date().toISOString().split('T')[0];
-      baseResult.tanggalSertifikatTanah = new Date().toISOString().split('T')[0];
+      baseResult.tanggalSertifikat = localDate();
+      baseResult.tanggalSertifikatTanah = localDate();
       baseResult.letakAlamat = pengaturanSekolah.alamat || 'Kec. Routa, Kab. Konawe, Sulawesi Tenggara';
       baseResult.letakAlamatTanah = pengaturanSekolah.alamat || 'Kec. Routa, Kab. Konawe, Sulawesi Tenggara';
       baseResult.penggunaanTanah = 'Bangunan Sekolah & Fasilitas Pembelajaran';
@@ -527,14 +528,14 @@ export default function AsetTab({
       baseResult.kondisiBangunanTingkat = 'Tidak Bertingkat';
       baseResult.luasLantaiM2 = 72;
       baseResult.nomorDokumenGedung = `IMB-GDG/${yr}/${paddingId}`;
-      baseResult.tanggalDokumenGedung = new Date().toISOString().split('T')[0];
+      baseResult.tanggalDokumenGedung = localDate();
       baseResult.statusTanahGedung = 'Tanah Hak Pakai Pemerintah Daerah';
       baseResult.kodeTanahKibA = defaultLandCode;
       baseResult.kodeTanahGedung = defaultLandCode;
     } else if (kibId === 'D') {
       baseResult.ruangLokasi = 'Lingkungan Sekolah';
       baseResult.nomorDokumenJalan = `BAST-JAL/${yr}/${paddingId}`;
-      baseResult.tanggalDokumenJalan = new Date().toISOString().split('T')[0];
+      baseResult.tanggalDokumenJalan = localDate();
       baseResult.konstruksiJalan = 'Paving Block / Beton';
       baseResult.panjangM = 50;
       baseResult.lebarM = 4;
@@ -550,7 +551,7 @@ export default function AsetTab({
       baseResult.bangunanRencana = 'Permanen Bertingkat';
       baseResult.luasM2 = 144;
       baseResult.nomorSpk = `SPK-KDP/${yr}/${paddingId}`;
-      baseResult.tanggalMulaiPembangunan = new Date().toISOString().split('T')[0];
+      baseResult.tanggalMulaiPembangunan = localDate();
       baseResult.namaKontraktor = 'CV. Pelaksana Konstruksi';
       baseResult.nilaiKontrak = 0;
     } else {
@@ -775,7 +776,7 @@ export default function AsetTab({
         id: `PML-${Date.now()}`,
         asetId: selectedAsetForMaintenance.id,
         namaAset: selectedAsetForMaintenance.nama,
-        tanggal: maintenanceForm.tanggal || new Date().toISOString().slice(0, 10),
+        tanggal: maintenanceForm.tanggal || localDate(),
         jenisPerawatan: maintenanceForm.jenisPerawatan || 'Perbaikan/Servis',
         deskripsi: maintenanceForm.deskripsi.trim(),
         biaya: maintenanceForm.biaya,
@@ -785,7 +786,7 @@ export default function AsetTab({
       };
       await onLogPemeliharaan(log);
       setMaintenanceForm({
-        tanggal: new Date().toISOString().slice(0, 10),
+        tanggal: localDate(),
         jenisPerawatan: 'Perbaikan/Servis',
         deskripsi: '',
         biaya: undefined,
@@ -901,7 +902,7 @@ export default function AsetTab({
       luasLantaiM2: aset.luasLantaiM2 || aset.luasM2 || smart.luasLantaiM2 || 72,
       statusTanahGedung: aset.statusTanahGedung || smart.statusTanahGedung || 'Tanah Hak Pakai Pemerintah Daerah',
       nomorDokumenGedung: aset.nomorDokumenGedung || smart.nomorDokumenGedung || `IMB-GDG/${new Date().getFullYear()}/${(aset.id || '0001').replace(/\D/g, '').slice(-4).padStart(4, '0') || '0001'}`,
-      tanggalDokumenGedung: aset.tanggalDokumenGedung || smart.tanggalDokumenGedung || new Date().toISOString().split('T')[0],
+      tanggalDokumenGedung: aset.tanggalDokumenGedung || smart.tanggalDokumenGedung || localDate(),
       kodeTanahKibA: aset.kodeTanahKibA || aset.kodeTanahGedung || smart.kodeTanahKibA || '',
       kodeTanahGedung: aset.kodeTanahGedung || aset.kodeTanahKibA || smart.kodeTanahGedung || '',
       // Field KIB A (Tanah)
@@ -910,8 +911,8 @@ export default function AsetTab({
       hakTanah: aset.hakTanah || smart.hakTanah || 'Hak Pakai',
       nomorSertifikatTanah: aset.nomorSertifikatTanah || aset.nomorSertifikat || smart.nomorSertifikatTanah || `HP-DIKBUD/${new Date().getFullYear()}/0001`,
       nomorSertifikat: aset.nomorSertifikat || aset.nomorSertifikatTanah || smart.nomorSertifikat || `HP-DIKBUD/${new Date().getFullYear()}/0001`,
-      tanggalSertifikat: aset.tanggalSertifikat || smart.tanggalSertifikat || new Date().toISOString().split('T')[0],
-      tanggalSertifikatTanah: aset.tanggalSertifikatTanah || smart.tanggalSertifikatTanah || new Date().toISOString().split('T')[0],
+      tanggalSertifikat: aset.tanggalSertifikat || smart.tanggalSertifikat || localDate(),
+      tanggalSertifikatTanah: aset.tanggalSertifikatTanah || smart.tanggalSertifikatTanah || localDate(),
       letakAlamat: aset.letakAlamat || aset.letakAlamatTanah || smart.letakAlamat || pengaturan.alamat || 'Kec. Routa, Kab. Konawe, Sulawesi Tenggara',
       letakAlamatTanah: aset.letakAlamatTanah || aset.letakAlamat || smart.letakAlamatTanah || pengaturan.alamat || 'Kec. Routa, Kab. Konawe, Sulawesi Tenggara',
       penggunaanTanah: aset.penggunaanTanah || aset.penggunaan || smart.penggunaanTanah || 'Bangunan Sekolah & Fasilitas Pembelajaran',
@@ -928,7 +929,7 @@ export default function AsetTab({
       luasKdpM2: aset.luasKdpM2 || smart.luasKdpM2 || 144,
       nilaiKontrakPembangunan: aset.nilaiKontrakPembangunan || aset.nilaiKontrakKdp || smart.nilaiKontrakPembangunan || 50000000,
       persentaseFisikKdp: aset.persentaseFisikKdp !== undefined ? aset.persentaseFisikKdp : (aset.progressFisikPersen !== undefined ? aset.progressFisikPersen : (smart.persentaseFisikKdp ?? 50)),
-      tanggalMulaiPembangunan: aset.tanggalMulaiPembangunan || smart.tanggalMulaiPembangunan || new Date().toISOString().split('T')[0]
+      tanggalMulaiPembangunan: aset.tanggalMulaiPembangunan || smart.tanggalMulaiPembangunan || localDate()
     };
 
     setCurrentAset(mergedAset);
@@ -1022,7 +1023,7 @@ export default function AsetTab({
       asetId: aset.id,
       namaAset: aset.nama,
       jumlah: aset.jumlah,
-      tanggalPemusnahan: new Date().toISOString().split('T')[0],
+      tanggalPemusnahan: localDate(),
       metode: 'Pemusnahan Fisik',
       alasan: 'Rusak Berat total tidak bisa diperbaiki',
       noSkPenghapusan: `SK-SARPRAS/${new Date().getFullYear()}/${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`,
@@ -1091,7 +1092,7 @@ export default function AsetTab({
       hargaPerolehan: 0,
       fotoUrl: '',
       catatan: '',
-      tanggalRegister: new Date().toISOString().split('T')[0],
+      tanggalRegister: localDate(),
       serialNumber: ''
     });
     setIsCustomSatuanActive(false);

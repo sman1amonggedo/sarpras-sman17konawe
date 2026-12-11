@@ -30,6 +30,7 @@ import {
   Building,
   Check
 } from 'lucide-react';
+import { localDate } from '../utils/localDate';
 
 interface ImportExportModalProps {
   isOpen: boolean;
@@ -86,7 +87,7 @@ export default function ImportExportModal({
   const handleExportData = (kibId?: KibType) => {
     const csv = exportExistingAsetsToCsv(asets, kibId);
     const prefix = kibId ? `DATA_${KIB_CONFIGS[kibId].name.replace(/\s+/g, '_')}` : 'DATA_SELURUH_SARPRAS';
-    const fileName = `${prefix}_${pengaturan.namaSekolah.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`;
+    const fileName = `${prefix}_${pengaturan.namaSekolah.replace(/[^a-zA-Z0-9]/g, '_')}_${localDate()}.csv`;
     downloadCsvFile(csv, fileName);
   };
 

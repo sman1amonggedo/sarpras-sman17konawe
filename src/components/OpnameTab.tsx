@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { exportLaporanOpnameZip } from '../utils/opnameLaporanExport';
 import QRScanner from './QRScanner';
+import { localDate } from '../utils/localDate';
 
 interface OpnameTabProps {
   opnameMasterList: OpnameMasterItem[];
@@ -381,7 +382,7 @@ export default function OpnameTab({ opnameMasterList, opnameEntries, activeOpera
         namaBarang: selectedItem.nama,
         kodeBarang: selectedItem.kode,
         noRegister: selectedItem.register,
-        tanggalOpname: new Date().toISOString().slice(0, 10),
+        tanggalOpname: localDate(),
         ditemukan: form.ditemukan || 'Ya',
         statusPenguasaan: form.statusPenguasaan || 'Digunakan',
         kondisi,

@@ -5,6 +5,7 @@ import { Save, Clipboard, Check, HardDrive, Key, Wifi, WifiOff, Loader2, Upload,
 import { api } from '../api';
 import { isFirebaseClientConfigured, getFirebaseClientConfig, saveCustomFirebaseConfig, clearCustomFirebaseConfig, testFirebaseClientConnection } from '../firebaseClient';
 import { SCHOOL_LOGO_BASE64 } from '../assets/logoBase64';
+import { localDate } from '../utils/localDate';
 
 interface SettingsTabProps {
   key?: string;
@@ -117,7 +118,7 @@ export default function SettingsTab({ pengaturan, onSave, onNavigateToTab }: Set
       const blob = new Blob([jsonStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const dateStr = new Date().toISOString().split('T')[0];
+      const dateStr = localDate();
       a.href = url;
       a.download = `backup-sarpras-sman17konawe-${dateStr}.json`;
       document.body.appendChild(a);

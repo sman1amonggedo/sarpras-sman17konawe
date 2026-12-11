@@ -20,6 +20,7 @@ import {
   Eye,
   RotateCcw
 } from 'lucide-react';
+import { localDate } from '../../utils/localDate';
 
 interface Props {
   pengaturan: PengaturanSekolah;
@@ -76,7 +77,7 @@ export default function PemeliharaanDoc({ pengaturan, initialJadwal, initialRiwa
   // New Riwayat modal state
   const [isAddRiwayatOpen, setIsAddRiwayatOpen] = useState(false);
   const [newRiwayat, setNewRiwayat] = useState<Partial<RiwayatPemeliharaanItem>>({
-    tanggal: new Date().toISOString().split('T')[0],
+    tanggal: localDate(),
     namaBarang: '',
     kerusakanAwal: '',
     tindakan: '',
@@ -154,7 +155,7 @@ export default function PemeliharaanDoc({ pengaturan, initialJadwal, initialRiwa
 
     const item: RiwayatPemeliharaanItem = {
       id: 'rw-' + Date.now(),
-      tanggal: newRiwayat.tanggal || new Date().toISOString().split('T')[0],
+      tanggal: newRiwayat.tanggal || localDate(),
       namaBarang: newRiwayat.namaBarang,
       kerusakanAwal: newRiwayat.kerusakanAwal || '-',
       tindakan: newRiwayat.tindakan || '-',
@@ -167,7 +168,7 @@ export default function PemeliharaanDoc({ pengaturan, initialJadwal, initialRiwa
     saveRiwayat([...riwayatList, item]);
     setIsAddRiwayatOpen(false);
     setNewRiwayat({
-      tanggal: new Date().toISOString().split('T')[0],
+      tanggal: localDate(),
       namaBarang: '',
       kerusakanAwal: '',
       tindakan: '',

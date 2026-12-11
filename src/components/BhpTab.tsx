@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 
 import { SULTRA_LOGO_BASE64, SCHOOL_LOGO_BASE64 } from '../assets/logoBase64';
+import { localDate } from '../utils/localDate';
 
 const compressImage = (file: File, maxWidth: number = 800, maxHeight: number = 800, quality: number = 0.7): Promise<string> => {
   return new Promise((resolve) => {
@@ -251,7 +252,7 @@ export default function BhpTab({
   const [ambilForm, setAmbilForm] = useState({
     namaPenerima: '',
     jabatanPenerima: 'Guru' as 'Guru' | 'Staf TU' | 'Lainnya',
-    tanggalAmbil: new Date().toISOString().split('T')[0],
+    tanggalAmbil: localDate(),
     jumlahDiambil: 1,
     keterangan: ''
   });
@@ -822,7 +823,7 @@ export default function BhpTab({
     setAmbilForm({
       namaPenerima: '',
       jabatanPenerima: 'Guru',
-      tanggalAmbil: new Date().toISOString().split('T')[0],
+      tanggalAmbil: localDate(),
       jumlahDiambil: 1,
       keterangan: ''
     });

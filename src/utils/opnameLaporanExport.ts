@@ -18,6 +18,7 @@ import {
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { OpnameEntry, OpnameMasterItem, PengaturanSekolah } from '../types';
+import { localDate } from './localDate';
 
 // Data BMD di provinsi masih terdaftar atas nama lama sekolah (sebelum penggabungan/perubahan
 // nama jadi SMA Negeri 17 Konawe) - khusus laporan opname 2026 ini, pakai nama lama supaya
@@ -1064,6 +1065,6 @@ export async function exportLaporanOpnameZip(
   zip.file(`Laporan_Hasil_Sensus_BMD_${NAMA_SEKOLAH_OPNAME.replace(/\s+/g, '_')}.docx`, docxBlob);
 
   const zipBlob = await zip.generateAsync({ type: 'blob' });
-  const tanggal = new Date().toISOString().split('T')[0];
+  const tanggal = localDate();
   saveAs(zipBlob, `Laporan_Opname_BMD_${NAMA_SEKOLAH_OPNAME.replace(/\s+/g, '_')}_${tanggal}.zip`);
 }
