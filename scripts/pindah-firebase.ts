@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs';
 import { initializeApp } from 'firebase/app';
 import {
-  getFirestore, collection, getDocs, doc, writeBatch, getCountFromServer, Firestore, terminate
+  getFirestore, collection, getDocsFromServer, doc, writeBatch, getCountFromServer, Firestore, terminate
 } from 'firebase/firestore';
 import { PHOTO_COLLECTION, externalizePhotos } from '../src/fotoRefs';
 
@@ -99,8 +99,14 @@ async function main() {
   let photoBytes = 0;
 
   for (const name of COLLECTIONS) {
-    const snap = await getDocs(collection(oldDb, name));
-    expected[name] = snap.size;
+    // Baca langsung dari server: getDocs() biasa diam-diam mengembalikan hasil kosong dari cache
+    // saat server menolak (mis. kuota habis) - itu yang membuat data opname tidak ikut tersalin.
+    const serverCount = (await getCountFromServer(collection(oldDb, name))).data().count;
+    const snap = await getDocsFromServer(collection(oldDb, name));
+    if (snap.size !== serverCount) {
+      throw new Error(`${name}: terbaca ${snap.size} dari ${serverCount} dokumen di server lama - dihentikan.`);
+    }
+    expected[name] = serverCount;
     for (const d of snap.docs) {
       let data = d.data();
       bytesBefore += JSON.stringify(data).length;
