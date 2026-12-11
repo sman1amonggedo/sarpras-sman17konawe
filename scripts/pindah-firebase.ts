@@ -1,0 +1,150 @@
+// Pindahkan seluruh data dari project Firebase lama ke project Firebase baru, sambil memisahkan
+// foto ke koleksi `fotos` (lihat src/fotoRefs.ts).
+//
+// Konfigurasi:
+//   - project LAMA dibaca dari .env.local        (VITE_FIREBASE_API_KEY, VITE_FIREBASE_PROJECT_ID, ...)
+//   - project BARU dibaca dari .env.baru.local   (nama variabel sama)
+//
+// Pemakaian (dari folder e-sarpras):
+//   npx tsx scripts/pindah-firebase.ts          -> salin semua data lama ke project baru
+//   npx tsx scripts/pindah-firebase.ts --hitung -> hanya hitung dokumen di kedua project
+//
+// Aman dijalankan ulang: dokumen ditulis dengan id yang sama (menimpa isi yang sama).
+import { readFileSync } from 'node:fs';
+import { initializeApp } from 'firebase/app';
+import {
+  getFirestore, collection, getDocs, doc, writeBatch, getCountFromServer, Firestore, terminate
+} from 'firebase/firestore';
+import { PHOTO_COLLECTION, externalizePhotos } from '../src/fotoRefs';
+
+const COLLECTIONS = [
+  'pengaturan', 'asets', 'peminjamans', 'pemusnahans', 'pemeliharaans', 'opname_2026',
+  'opname_master_2026', 'bhp', 'pengambilan_bhp', 'keluhan', 'audit_logs'
+];
+const PHOTO_COLLS = new Set(['asets', 'peminjamans', 'pemusnahans', 'pemeliharaans', 'opname_2026', 'bhp', 'pengambilan_bhp', 'keluhan']);
+
+function readEnv(file: string) {
+  const env: Record<string, string> = {};
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
+    if (m) env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+  const cfg = {
+    apiKey: env.VITE_FIREBASE_API_KEY,
+    authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
+    projectId: env.VITE_FIREBASE_PROJECT_ID,
+    storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    appId: env.VITE_FIREBASE_APP_ID
+  };
+  if (!cfg.apiKey || !cfg.projectId) throw new Error(`Konfigurasi Firebase di ${file} tidak lengkap.`);
+  return cfg;
+}
+
+const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
+
+async function countAll(db: Firestore, extra: string[] = []): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const name of [...COLLECTIONS, ...extra]) {
+    out[name] = (await getCountFromServer(collection(db, name))).data().count;
+  }
+  return out;
+}
+
+// Batch Firestore dibatasi 500 operasi dan ±10 MB per permintaan - kirim per ±8 MB.
+class BatchWriter {
+  private batch: ReturnType<typeof writeBatch>;
+  private ops = 0;
+  private bytes = 0;
+  written = 0;
+  constructor(private db: Firestore) { this.batch = writeBatch(db); }
+  async set(path: [string, string], data: any) {
+    const size = JSON.stringify(data).length;
+    if (this.ops >= 400 || this.bytes + size > 8_000_000) await this.flush();
+    this.batch.set(doc(this.db, path[0], path[1]), data);
+    this.ops++;
+    this.bytes += size;
+  }
+  async flush() {
+    if (this.ops === 0) return;
+    await this.batch.commit();
+    this.written += this.ops;
+    this.batch = writeBatch(this.db);
+    this.ops = 0;
+    this.bytes = 0;
+  }
+}
+
+async function main() {
+  const oldCfg = readEnv('.env.local');
+  const newCfg = readEnv('.env.baru.local');
+  if (oldCfg.projectId === newCfg.projectId) throw new Error('Project lama dan baru sama - periksa .env.baru.local');
+
+  const oldDb = getFirestore(initializeApp(oldCfg, 'lama'));
+  const newDb = getFirestore(initializeApp(newCfg, 'baru'));
+  console.log(`Project lama: ${oldCfg.projectId}\nProject baru: ${newCfg.projectId}\n`);
+
+  if (process.argv.includes('--hitung')) {
+    const [a, b] = [await countAll(oldDb), await countAll(newDb, [PHOTO_COLLECTION])];
+    console.table(Object.keys(b).map(k => ({ koleksi: k, lama: a[k] ?? '-', baru: b[k] })));
+    await Promise.all([terminate(oldDb), terminate(newDb)]);
+    return;
+  }
+
+  const writer = new BatchWriter(newDb);
+  const photosWritten = new Set<string>();
+  const expected: Record<string, number> = {};
+  let bytesBefore = 0;
+  let bytesAfter = 0;
+  let photoBytes = 0;
+
+  for (const name of COLLECTIONS) {
+    const snap = await getDocs(collection(oldDb, name));
+    expected[name] = snap.size;
+    for (const d of snap.docs) {
+      let data = d.data();
+      bytesBefore += JSON.stringify(data).length;
+      if (PHOTO_COLLS.has(name)) {
+        const photos: [string, string][] = [];
+        data = externalizePhotos(data, (id, photo) => {
+          if (photosWritten.has(id)) return;
+          photosWritten.add(id);
+          photoBytes += photo.length;
+          photos.push([id, photo]);
+        });
+        // foto ditulis lebih dulu daripada dokumen utamanya
+        for (const [id, photo] of photos) {
+          await writer.set([PHOTO_COLLECTION, id], { data: photo, createdAt: new Date().toISOString() });
+        }
+      }
+      bytesAfter += JSON.stringify(data).length;
+      await writer.set([name, d.id], data);
+    }
+    await writer.flush();
+    console.log(`✓ ${name}: ${snap.size} dokumen`);
+  }
+  await writer.flush();
+
+  console.log(`\nFoto dipisah: ${photosWritten.size} foto (${mb(photoBytes)})`);
+  console.log(`Ukuran data utama: ${mb(bytesBefore)} -> ${mb(bytesAfter)}`);
+  console.log(`Total ditulis ke project baru: ${writer.written} dokumen\n`);
+
+  console.log('Mencocokkan jumlah dokumen...');
+  const counted = await countAll(newDb, [PHOTO_COLLECTION]);
+  let ok = true;
+  const rows = Object.keys(counted).map(k => {
+    const want = k === PHOTO_COLLECTION ? photosWritten.size : expected[k];
+    const same = counted[k] === want;
+    if (!same) ok = false;
+    return { koleksi: k, lama: want, baru: counted[k], cocok: same ? 'ya' : 'TIDAK' };
+  });
+  console.table(rows);
+  console.log(ok ? '\n✓ SEMUA COCOK' : '\n✗ ADA YANG TIDAK COCOK - jangan ganti konfigurasi dulu');
+  await Promise.all([terminate(oldDb), terminate(newDb)]);
+  process.exit(ok ? 0 : 1);
+}
+
+main().catch(err => {
+  console.error('\n✗ GAGAL:', err?.message || err);
+  process.exit(1);
+});

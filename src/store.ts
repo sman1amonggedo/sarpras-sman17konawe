@@ -12,10 +12,11 @@
 // memindahkan sisa data lama dari localStorage satu kali (lihat migrateLegacy*).
 import {
   collection, doc, onSnapshot, query, orderBy, limit, setDoc, deleteDoc,
-  getDocFromCache, waitForPendingWrites, Firestore
+  getDocFromCache, getDocFromServer, waitForPendingWrites, Firestore
 } from 'firebase/firestore';
 import { getClientFirestore, isFirebaseClientConfigured } from './firebaseClient';
 import { trackWrite, getPendingSyncCount } from './syncQueue';
+import { PHOTO_COLLECTION, externalizePhotos, resolvePhotos, collectPhotoData, mapPhotoData } from './fotoRefs';
 
 export const COLLECTIONS = {
   asets: 'asets',
@@ -89,7 +90,135 @@ let pengaturanFromServer = false;
 let masterRuangsDoc: any[] | null = null;
 let masterRuangsFromServer = false;
 
+// ---------------------------------------------------------------------------------------------
+// Foto terpisah (koleksi `fotos`, lihat fotoRefs.ts)
+// ---------------------------------------------------------------------------------------------
+// Koleksi yang datanya bisa berisi foto/berkas base64.
+const PHOTO_COLLS = new Set<string>(['asets', 'peminjamans', 'pemusnahans', 'pemeliharaans', 'opname_2026', 'bhp', 'pengambilan_bhp', 'keluhan']);
+const PHOTO_KEYS = new Set<CollKey>(['asets', 'peminjamans', 'pemusnahans', 'pemeliharaans', 'opnameEntries', 'bhp', 'pengambilanBhp', 'keluhan']);
+// Foto di atas ±370 KB dikecilkan lagi sebelum disimpan (batas 1 dokumen Firestore = 1 MB).
+const MAX_PHOTO_CHARS = 500_000;
+
+const photoCache = new Map<string, string>();
+let photoVersion = 0;
+const resolvedCache = new WeakMap<object, { v: number; r: any }>();
+const photoQueue: string[] = [];
+const photoQueued = new Set<string>();
+const photoFailed = new Set<string>();
+let photoActive = 0;
+
+if (typeof window !== 'undefined') {
+  // Foto yang gagal dimuat saat offline dicoba lagi begitu online.
+  window.addEventListener('online', () => { photoFailed.clear(); emit(); });
+}
+
+function requestPhoto(id: string): void {
+  if (photoCache.has(id) || photoQueued.has(id) || photoFailed.has(id)) return;
+  photoQueued.add(id);
+  photoQueue.push(id);
+  pumpPhotos();
+}
+
+function pumpPhotos(): void {
+  while (photoActive < 4 && photoQueue.length > 0) {
+    const id = photoQueue.shift()!;
+    photoActive++;
+    loadPhoto(id).finally(() => {
+      photoActive--;
+      photoQueued.delete(id);
+      pumpPhotos();
+    });
+  }
+}
+
+// Dokumen foto tidak pernah berubah, jadi ambil dari cache perangkat dulu; server hanya kalau
+// foto itu belum pernah diunduh di perangkat ini.
+async function loadPhoto(id: string): Promise<void> {
+  const db = getClientFirestore();
+  if (!db) return;
+  const ref = doc(db, PHOTO_COLLECTION, id);
+  let value: string | undefined;
+  try {
+    const snap = await getDocFromCache(ref);
+    if (snap.exists()) value = snap.data().data;
+  } catch (e) { /* belum ada di cache */ }
+  if (!value && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+    try {
+      const snap = await getDocFromServer(ref);
+      if (snap.exists()) value = snap.data().data;
+    } catch (e) {
+      console.warn(`[Store] Foto ${id} belum bisa dimuat:`, e);
+    }
+  }
+  if (value) {
+    photoCache.set(id, value);
+    photoVersion++;
+    emit();
+  } else {
+    photoFailed.add(id);
+  }
+}
+
+// Ganti penanda fotoref:<id> dengan isi fotonya (yang belum dimuat akan dimuat di latar belakang).
+function resolveItem(item: any): any {
+  if (!item || typeof item !== 'object') return item;
+  const cached = resolvedCache.get(item);
+  if (cached && cached.v === photoVersion) return cached.r;
+  let touched = false;
+  const resolved = resolvePhotos(
+    item,
+    id => { touched = true; return photoCache.get(id); },
+    id => requestPhoto(id)
+  );
+  const result = touched ? resolved : item;
+  resolvedCache.set(item, { v: photoVersion, r: result });
+  return result;
+}
+
+async function compressDataUrl(dataUrl: string): Promise<string> {
+  if (typeof document === 'undefined' || !dataUrl.startsWith('data:image/')) return dataUrl;
+  try {
+    const blob = await (await fetch(dataUrl)).blob();
+    const bitmap = await createImageBitmap(blob);
+    const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const out = canvas.toDataURL('image/jpeg', 0.72);
+    return out.length < dataUrl.length ? out : dataUrl;
+  } catch (e) {
+    return dataUrl;
+  }
+}
+
+/**
+ * Siapkan data sebelum disimpan: bersihkan undefined, kecilkan foto yang terlalu besar, lalu
+ * pisahkan foto ke koleksi `fotos` (hanya foto yang belum pernah tersimpan).
+ */
+async function prepareForWrite(db: Firestore, collName: string, payload: any): Promise<{ clean: any; photoWrites: Promise<void>[] }> {
+  let clean = JSON.parse(JSON.stringify(payload));
+  if (!PHOTO_COLLS.has(collName)) return { clean, photoWrites: [] };
+
+  const oversized = Array.from(new Set(collectPhotoData(clean).filter(s => s.length > MAX_PHOTO_CHARS)));
+  if (oversized.length > 0) {
+    const compressed = new Map<string, string>();
+    for (const s of oversized) compressed.set(s, await compressDataUrl(s));
+    clean = mapPhotoData(clean, s => compressed.get(s) ?? s);
+  }
+
+  const photoWrites: Promise<void>[] = [];
+  clean = externalizePhotos(clean, (id, photo) => {
+    if (photoCache.has(id)) return; // sudah tersimpan sebelumnya
+    photoCache.set(id, photo);
+    photoVersion++;
+    photoWrites.push(setDoc(doc(db, PHOTO_COLLECTION, id), { data: photo, createdAt: new Date().toISOString() }));
+  });
+  return { clean, photoWrites };
+}
+
 export function getList<T = any>(key: CollKey): T[] {
+  if (PHOTO_KEYS.has(key)) return data[key].map(resolveItem) as T[];
   return [...data[key]] as T[];
 }
 export function upsertLocal(key: CollKey, item: any, atFront = false): void {
@@ -301,9 +430,9 @@ async function settle(p: Promise<void>, label: string, quiet = false): Promise<b
 export async function writeDoc(collName: string, docId: string, payload: any, label: string, quiet = false): Promise<boolean> {
   const db = getClientFirestore();
   if (!db) return true;
-  // Bersihkan nilai undefined agar tidak ditolak Firestore
-  const clean = JSON.parse(JSON.stringify(payload));
-  return settle(setDoc(doc(db, collName, docId), clean, { merge: true }), label, quiet);
+  const { clean, photoWrites } = await prepareForWrite(db, collName, payload);
+  const all = Promise.all([...photoWrites, setDoc(doc(db, collName, docId), clean, { merge: true })]).then(() => {});
+  return settle(all, label, quiet);
 }
 
 /** Hapus satu dokumen. true = sudah sampai server; false = menunggu sinkron. */
@@ -333,8 +462,9 @@ export async function flushPendingSyncQueue(timeoutMs = 8000): Promise<{ succeed
 // penulisan) sebelum salinan lama di localStorage dihapus - supaya tidak ada data yang hilang.
 async function writeAndConfirmLocal(db: Firestore, collName: string, docId: string, payload: any, label: string, quiet = false): Promise<boolean> {
   const ref = doc(db, collName, docId);
-  const clean = JSON.parse(JSON.stringify(payload));
-  settle(setDoc(ref, clean, { merge: true }), label, quiet).catch(() => {});
+  const { clean, photoWrites } = await prepareForWrite(db, collName, payload);
+  const all = Promise.all([...photoWrites, setDoc(ref, clean, { merge: true })]).then(() => {});
+  settle(all, label, quiet).catch(() => {});
   try {
     const snap = await getDocFromCache(ref);
     return snap.exists();
