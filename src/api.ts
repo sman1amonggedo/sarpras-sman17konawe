@@ -9,7 +9,7 @@ import {
   clearCustomFirebaseConfig,
   getFirebaseClientConfig
 } from './firebaseClient';
-import { enqueuePendingSync, enqueuePendingDelete, removePendingSync } from './syncQueue';
+import { enqueuePendingSync, enqueuePendingDelete, removePendingSync, getPendingSyncQueue } from './syncQueue';
 
 // Kirim satu dokumen ke Firestore; kalau gagal (mis. koneksi terputus), masukkan ke antrian
 // sinkronisasi supaya otomatis dicoba lagi nanti - data lokalnya sendiri sudah aman tersimpan
@@ -63,6 +63,15 @@ const KEY_PENGAMBILAN_BHP = 'esarpras_pengambilan_bhp';
 const KEY_AUDIT_LOGS = 'esarpras_audit_logs';
 const KEY_MASTER_RUANGS = 'esarpras_master_ruangs';
 const KEY_KELUHAN = 'esarpras_keluhan';
+const KEY_MASTER_RUANGS_SHARED = 'esarpras_master_ruangs_shared';
+
+// `publish` hanya true dari menu Master Ruangan (admin), supaya perangkat yang daftarnya masih
+// bawaan tidak menimpa daftar asli di server lewat tambah-cepat ruangan.
+async function shareMasterRuangs(list: MasterRuang[], publish: boolean): Promise<void> {
+  if (!publish && !localStorage.getItem(KEY_MASTER_RUANGS_SHARED)) return;
+  localStorage.setItem(KEY_MASTER_RUANGS_SHARED, '1');
+  await syncSetOrQueue('pengaturan', 'master_ruangs', { daftar: list, updatedAt: new Date().toISOString() }, 'Master Ruangan');
+}
 
 const SAMPLE_AUDIT_LOGS: AuditLog[] = [];
 
@@ -263,6 +272,12 @@ export const api = {
       try {
         const clientData = await getAllDataFromClientFirebase();
         if (clientData) {
+          // Jangan timpa perubahan ruangan di perangkat ini yang masih menunggu dikirim.
+          if (clientData.masterRuangs && !getPendingSyncQueue().some(i => i.id === 'pengaturan/master_ruangs')) {
+            safeSetStorage(KEY_MASTER_RUANGS, clientData.masterRuangs);
+            localStorage.setItem(KEY_MASTER_RUANGS_SHARED, '1');
+          }
+
           const localPengaturanStr = localStorage.getItem(KEY_PENGATURAN);
           let mergedPengaturan = { ...DEFAULT_PENGATURAN };
           if (localPengaturanStr) {
@@ -645,7 +660,7 @@ export const api = {
     return DEFAULT_MASTER_RUANGS;
   },
 
-  async saveMasterRuang(ruang: MasterRuang, operator?: string): Promise<MasterRuang[]> {
+  async saveMasterRuang(ruang: MasterRuang, operator?: string, publish = true): Promise<MasterRuang[]> {
     const list = this.getMasterRuangs();
     const index = list.findIndex(r => r.id === ruang.id || (r.nama || '').toLowerCase().trim() === (ruang.nama || '').toLowerCase().trim());
     let updated: MasterRuang[];
@@ -656,6 +671,7 @@ export const api = {
       updated = [...list, ruang];
     }
     safeSetStorage(KEY_MASTER_RUANGS, updated);
+    await shareMasterRuangs(updated, publish);
 
     // Record audit log
     await this.recordAuditLog(
@@ -673,6 +689,7 @@ export const api = {
     const target = list.find(r => r.id === id);
     const updated = list.filter(r => r.id !== id);
     safeSetStorage(KEY_MASTER_RUANGS, updated);
+    await shareMasterRuangs(updated, true);
 
     if (target) {
       await this.recordAuditLog(

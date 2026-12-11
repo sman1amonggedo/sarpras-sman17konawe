@@ -186,6 +186,7 @@ export default function App() {
         setBhp(result.bhp);
         setPengambilanBhp(result.pengambilanBhp);
         setKeluhan(result.keluhan || []);
+        setMasterRuangs(api.getMasterRuangs());
         setSyncStatus('online');
       }).catch(err => {
         console.warn('Silent auto-sync poll error:', err);
@@ -207,6 +208,7 @@ export default function App() {
         setBhp(result.bhp);
         setPengambilanBhp(result.pengambilanBhp);
         setKeluhan(result.keluhan || []);
+        setMasterRuangs(api.getMasterRuangs());
         setSyncStatus('online');
       }).catch(err => {
         console.warn('Focus re-sync error:', err);
@@ -245,6 +247,7 @@ export default function App() {
       setBhp(result.bhp);
       setPengambilanBhp(result.pengambilanBhp);
       setKeluhan(result.keluhan || []);
+      setMasterRuangs(api.getMasterRuangs());
       setSyncStatus('online');
 
       // Selagi berhasil terhubung, kirim juga data yang sempat tertunda (kalau ada).
@@ -640,7 +643,7 @@ export default function App() {
       nama: trimmed,
       kategori: 'Lainnya'
     };
-    const updated = await api.saveMasterRuang(newRuang, activeOperator);
+    const updated = await api.saveMasterRuang(newRuang, activeOperator, false);
     setMasterRuangs(updated);
     setAuditLogs(api.getAuditLogs());
     return newRuang;

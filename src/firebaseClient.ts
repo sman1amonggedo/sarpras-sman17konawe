@@ -210,6 +210,7 @@ export async function getAllDataFromClientFirebase(): Promise<{
   pengambilanBhp: any[] | null;
   keluhan: any[] | null;
   pengaturan: any;
+  masterRuangs: any[] | null;
 } | null> {
   const db = getClientFirestore();
   if (!db) return null;
@@ -225,6 +226,16 @@ export async function getAllDataFromClientFirebase(): Promise<{
       }
     } catch (e) {
       console.warn('[Firebase Client] Gagal memuat pengaturan:', e);
+    }
+
+    // Master Ruangan disimpan sebagai 1 dokumen; null = belum ada / gagal diambil.
+    let masterRuangs: any[] | null = null;
+    try {
+      const snap = await getDocFromServer(doc(db, 'pengaturan', 'master_ruangs'));
+      const daftar = snap.data()?.daftar;
+      if (Array.isArray(daftar) && daftar.length > 0) masterRuangs = daftar;
+    } catch (e) {
+      console.warn('[Firebase Client] Gagal memuat master ruangan:', e);
     }
 
     // 2. Helper ambil koleksi. Mengembalikan null (bukan array kosong) saat gagal,
@@ -258,6 +269,7 @@ export async function getAllDataFromClientFirebase(): Promise<{
 
     return {
       pengaturan,
+      masterRuangs,
       asets,
       peminjamans,
       pemusnahans,
