@@ -8,6 +8,9 @@
 // Pemakaian (dari folder e-sarpras):
 //   npx tsx scripts/pindah-firebase.ts          -> salin semua data lama ke project baru
 //   npx tsx scripts/pindah-firebase.ts --hitung -> hanya hitung dokumen di kedua project
+//   npx tsx scripts/pindah-firebase.ts --hanya=opname_2026 --tanpa-timpa
+//       -> hanya koleksi tertentu, dan lewati dokumen yang sudah ada di project baru
+//          (supaya data yang sudah diisi di project baru tidak tertimpa versi lama)
 //
 // Aman dijalankan ulang: dokumen ditulis dengan id yang sama (menimpa isi yang sama).
 import { readFileSync } from 'node:fs';
@@ -91,6 +94,13 @@ async function main() {
     return;
   }
 
+  const onlyArg = process.argv.find(a => a.startsWith('--hanya='));
+  const selected = onlyArg ? onlyArg.slice('--hanya='.length).split(',').filter(Boolean) : COLLECTIONS;
+  const unknown = selected.filter(n => !COLLECTIONS.includes(n));
+  if (unknown.length) throw new Error(`Koleksi tidak dikenal: ${unknown.join(', ')}`);
+  const noOverwrite = process.argv.includes('--tanpa-timpa');
+  if (onlyArg || noOverwrite) console.log(`Koleksi: ${selected.join(', ')}${noOverwrite ? ' (tanpa menimpa data yang sudah ada)' : ''}\n`);
+
   const writer = new BatchWriter(newDb);
   const photosWritten = new Set<string>();
   const expected: Record<string, number> = {};
@@ -98,7 +108,8 @@ async function main() {
   let bytesAfter = 0;
   let photoBytes = 0;
 
-  for (const name of COLLECTIONS) {
+  let skipped = 0;
+  for (const name of selected) {
     // Baca langsung dari server: getDocs() biasa diam-diam mengembalikan hasil kosong dari cache
     // saat server menolak (mis. kuota habis) - itu yang membuat data opname tidak ikut tersalin.
     const serverCount = (await getCountFromServer(collection(oldDb, name))).data().count;
@@ -107,7 +118,10 @@ async function main() {
       throw new Error(`${name}: terbaca ${snap.size} dari ${serverCount} dokumen di server lama - dihentikan.`);
     }
     expected[name] = serverCount;
+    const existing = new Set<string>();
+    if (noOverwrite) (await getDocsFromServer(collection(newDb, name))).forEach(d => existing.add(d.id));
     for (const d of snap.docs) {
+      if (existing.has(d.id)) { skipped++; continue; }
       let data = d.data();
       bytesBefore += JSON.stringify(data).length;
       if (PHOTO_COLLS.has(name)) {
@@ -127,20 +141,25 @@ async function main() {
       await writer.set([name, d.id], data);
     }
     await writer.flush();
-    console.log(`✓ ${name}: ${snap.size} dokumen`);
+    console.log(`✓ ${name}: ${snap.size} dokumen${existing.size ? ` (${existing.size} sudah ada, dilewati)` : ''}`);
   }
   await writer.flush();
 
   console.log(`\nFoto dipisah: ${photosWritten.size} foto (${mb(photoBytes)})`);
   console.log(`Ukuran data utama: ${mb(bytesBefore)} -> ${mb(bytesAfter)}`);
-  console.log(`Total ditulis ke project baru: ${writer.written} dokumen\n`);
+  console.log(`Total ditulis ke project baru: ${writer.written} dokumen${skipped ? `, ${skipped} dilewati karena sudah ada` : ''}\n`);
 
   console.log('Mencocokkan jumlah dokumen...');
-  const counted = await countAll(newDb, [PHOTO_COLLECTION]);
+  const counted: Record<string, number> = {};
+  for (const name of [...selected, PHOTO_COLLECTION]) {
+    counted[name] = (await getCountFromServer(collection(newDb, name))).data().count;
+  }
   let ok = true;
   const rows = Object.keys(counted).map(k => {
     const want = k === PHOTO_COLLECTION ? photosWritten.size : expected[k];
-    const same = counted[k] === want;
+    // Foto & mode tanpa-timpa: project baru boleh berisi lebih banyak (data dari run sebelumnya
+    // atau yang diisi langsung di project baru), asal tidak kurang.
+    const same = k === PHOTO_COLLECTION || noOverwrite ? counted[k] >= want : counted[k] === want;
     if (!same) ok = false;
     return { koleksi: k, lama: want, baru: counted[k], cocok: same ? 'ya' : 'TIDAK' };
   });
