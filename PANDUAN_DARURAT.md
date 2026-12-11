@@ -11,10 +11,19 @@
 - **Pemilik/operator**: Nursamsi Muslim Widuri, S.Pd. — Wakasek Sarpras, **non-teknis** (tidak
   bisa membaca/menulis kode sendiri). Jelaskan setiap perubahan dengan bahasa sederhana, bukan
   istilah teknis.
-- **Repo GitHub**: `nursamsimuslim28-bit/sarpras-sman17konawe`, branch `main`.
-- **Live**: di-deploy otomatis ke Vercel setiap ada push ke `main`.
-- **Backend**: Firebase Firestore (Web Client SDK, bukan Admin SDK) — konfigurasi di `.env.local`
-  (`VITE_FIREBASE_*`). Project Firestore: `sman17konawe`.
+- **Repo GitHub**: `sman1amonggedo/sarpras-sman17konawe` (akun GitHub Gmail pemilik), branch
+  `main`. Dulu di akun belajar.id `nursamsimuslim28-bit` - dipindah 12 Desember 2026.
+- **Live**: https://sarpras-sman17konawe.vercel.app - project Vercel `esarpras-sman17konawe` di
+  akun Vercel Gmail pemilik, deploy otomatis setiap push ke `main`. (Project Vercel lama
+  `sarpras-sman17konawe` di akun belajar.id sudah dilepas alamatnya, jangan dipakai lagi.)
+- **Backend**: Firebase Firestore (Web Client SDK, bukan Admin SDK), project
+  **`esarpras-sman17konawe`** (akun Gmail pemilik, paket gratis Spark, database di
+  `asia-southeast2` Jakarta). Konfigurasi ada di environment variables Vercel (`VITE_FIREBASE_*`)
+  dan di `.env.baru.local` lokal. `.env.local` lokal masih berisi project LAMA `sman17konawe`
+  (akun belajar.id, Console-nya tidak bisa dibuka karena Google mewajibkan MFA sejak Okt 2026) -
+  hanya dipakai skrip `scripts/pindah-firebase.ts` untuk membaca data lama.
+- **Aturan keamanan** Firestore: `firestore.rules`, deploy dengan
+  `npx firebase-tools@14 --project esarpras-sman17konawe deploy --only firestore:rules`.
 - **Stack**: React 19 + Vite 6 + TypeScript + Tailwind 4.
 
 ## Struktur data utama (koleksi Firestore)
@@ -31,6 +40,9 @@
 | `pengambilan_bhp` | Log pengambilan BHP |
 | `keluhan` | Keluhan sarpras dari warga sekolah |
 | `pengaturan` (doc `default`) | Konfigurasi sekolah (nama, NPSN, dll) |
+| `pengaturan` (doc `master_ruangs`) | Daftar Master Ruangan (`daftar`) |
+| `fotos` | Satu dokumen per foto (`data` = base64). Data lain hanya menyimpan penanda `fotoref:<id>` (lihat `src/fotoRefs.ts`) |
+| `audit_logs` | Riwayat aktivitas (diambil 300 terbaru) |
 
 ## 🚨 Kalau Claude Code tidak bisa diakses (langganan/token habis): urutan pilihan darurat
 
@@ -143,32 +155,37 @@ Riwayat lengkap ada di `git log`, tapi ringkasan yang relevan untuk konteks cepa
 - Nama sekolah pada laporan Opname 2026 khusus memakai nama lama "SMA Negeri 1 Amonggedo"
   (bukan nama baru "SMA Negeri 17 Konawe" yang dipakai di bagian aplikasi lainnya).
 
-## Arsitektur: sinkronisasi offline-first (sejak `9ef00d1`)
+## Arsitektur: penyimpanan offline-first (sejak `dd53740`, foto terpisah sejak `8578b01`)
 
-Pemilik aplikasi eksplisit minta: aplikasi tetap bisa dipakai walau koneksi jelek/putus, data
-tidak boleh hilang, dan harus ada notifikasi jelas soal status sinkron. Jadi sekarang SEMUA fungsi
-simpan/hapus di `src/api.ts` (Aset, Peminjaman, Pemusnahan, Pemeliharaan, Opname, BHP, Pengambilan
-BHP, Keluhan) mengikuti pola ini:
+Pemilik aplikasi minta: tetap bisa dipakai walau offline (HP untuk foto/input, laptop untuk olah
+data), data tidak boleh hilang, dan TIDAK mau lagi data disimpan di localStorage (dulu penuh dan
+membuat "Gagal menyimpan aset").
 
-1. **Data selalu ditulis ke localStorage dulu** (source of truth lokal), baru dicoba dikirim ke
-   Firestore.
-2. Pengiriman ke Firestore lewat helper `syncSetOrQueue()` / `syncDeleteOrQueue()` di `src/api.ts`.
-   **Jangan pernah panggil `saveDocumentClient`/`deleteDocumentClient` langsung** di fungsi baru -
-   selalu lewat dua helper ini, supaya kegagalan otomatis masuk antrian, bukan ditelan diam-diam
-   atau melempar error (dua-duanya pernah jadi bug nyata sebelum `9ef00d1`).
-3. Kalau gagal, dicatat di `src/syncQueue.ts` (`enqueuePendingSync`/`enqueuePendingDelete`,
-   tersimpan di localStorage key `esarpras_pending_sync`) untuk dicoba lagi otomatis nanti
-   (`flushPendingSyncQueue()`, dipanggil App.tsx saat koneksi pulih/tab fokus/tiap 30 detik).
-4. Setiap fungsi simpan/hapus mengembalikan **`SyncedArray<T>`** (array biasa + properti
-   `.synced: boolean`, lewat helper `withSyncFlag()`) - dipakai pemanggil di `App.tsx` untuk
-   menampilkan pesan yang akurat (`alertSaveResult()`) sesuai status sinkron SEBENARNYA, bukan
-   dari field mati `pengaturan.googleAppsScriptUrl` (fitur Google Sheets sudah dihapus total -
-   field itu SELALU kosong, jangan pernah dipakai lagi sebagai penanda status koneksi/sinkron).
-5. `src/components/SyncStatusBadge.tsx` menampilkan status antrian secara reaktif (lewat
-   `subscribeSyncQueue()`) di header, terlihat di semua tab.
+1. **Data utama disimpan oleh SDK Firestore di IndexedDB** (`persistentLocalCache`, tanpa batas
+   ukuran, di `src/firebaseClient.ts`). Saat offline data dibaca dari IndexedDB, perubahan diantre
+   SDK di IndexedDB dan otomatis terkirim saat online (walau aplikasi sempat ditutup).
+2. `src/store.ts` = salinan di memori + listener `onSnapshot` (hanya menerima perubahan; TIDAK ada
+   lagi unduh ulang seluruh data tiap 30 detik). Semua tulis lewat `writeDoc()` / `removeDoc()`:
+   mengembalikan `true` kalau server membalas dalam 4 detik, `false` = tersimpan di perangkat dan
+   menunggu sinkron.
+3. `src/api.ts` menjaga bentuk API lama untuk komponen; fungsi simpan/hapus mengembalikan
+   `SyncedArray<T>` (`.synced`) untuk `alertSaveResult()` di `App.tsx`.
+4. **Foto**: `writeDoc()` memindahkan setiap string `data:...` ke koleksi `fotos` (id dihitung dari
+   isinya, tidak dobel; >±370 KB dikecilkan dulu) dan menggantinya dengan `fotoref:<id>`. Saat dibaca,
+   `getList()` mengganti penanda itu dengan isi foto (dari cache perangkat; server hanya sekali).
+5. `src/syncQueue.ts` hanya penghitung di memori untuk `SyncStatusBadge`.
+6. localStorage hanya untuk hal kecil (peran admin, operator aktif, satuan kustom, draf dokumen) dan
+   daftar ruangan lokal SEBELUM ada daftar resmi di server. Arsip snapshot bulanan (Laporan) di
+   IndexedDB lewat `src/localDb.ts`. Data localStorage versi lama dipindah otomatis satu kali
+   (`migrateLegacy*` di `store.ts`).
 
-**Kalau menambah fungsi simpan/hapus data baru**: ikuti pola yang sama (lihat `saveAset`/`saveBHP`
-di `src/api.ts` sebagai contoh) - jangan tulis try/catch Firestore manual lagi.
+**Kalau menambah fungsi simpan/hapus data baru**: pakai `saveItem`/`deleteItem` di `src/api.ts`
+(atau `store.writeDoc`) - jangan panggil `setDoc` Firestore langsung, dan jangan simpan data ke
+localStorage. Kalau menambah koleksi baru, daftarkan juga di `firestore.rules`.
+
+**Pindah data antar project**: `npx tsx scripts/pindah-firebase.ts` (lama = `.env.local`, baru =
+`.env.baru.local`), opsi `--hitung`, `--hanya=koleksi1,koleksi2`, `--tanpa-timpa`. Jatah gratis
+Firestore di-reset tiap tengah malam waktu Pasifik = pukul 16.00 WITA.
 
 ## Kalau pemilik aplikasi minta ini dibagikan/di-copy untuk sekolah lain
 
