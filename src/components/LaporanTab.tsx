@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { idbGet, idbSet } from '../localDb';
 import { Aset, LogPemusnahan, PengaturanSekolah, AuditLog, AUTHORIZED_USERS, MasterRuang } from '../types';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -143,19 +144,47 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
   const [selectedBackupToDelete, setSelectedBackupToDelete] = useState<MonthlyBackup | null>(null);
 
   // Backup states
-  const [backups, setBackups] = useState<MonthlyBackup[]>(() => {
-    const saved = localStorage.getItem('esarpras_monthly_backups');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [backups, setBackups] = useState<MonthlyBackup[]>([]);
+  const backupsLoadedRef = useRef(false);
   const [backupBulan, setBackupBulan] = useState<string>('Juli');
   const [backupTahun, setBackupTahun] = useState<string>('2026');
   const [overrideAssets, setOverrideAssets] = useState<Aset[] | null>(null);
   const [activeBackupName, setActiveBackupName] = useState<string | null>(null);
   const [isBackupSuccess, setIsBackupSuccess] = useState<boolean>(false);
 
-  // Sync back-ups to local storage whenever they change
+  // Arsip snapshot disimpan di IndexedDB perangkat (dulu di localStorage, yang cepat penuh).
+  // Saat pertama kali dimuat, pindahkan arsip lama dari localStorage lalu hapus dari sana.
   useEffect(() => {
-    localStorage.setItem('esarpras_monthly_backups', JSON.stringify(backups));
+    const LEGACY_KEY = 'esarpras_monthly_backups';
+    idbGet<MonthlyBackup[]>('monthly_backups').then(async saved => {
+      let list = Array.isArray(saved) ? saved : null;
+      if (!list) {
+        try {
+          const legacy = localStorage.getItem(LEGACY_KEY);
+          list = legacy ? JSON.parse(legacy) : [];
+        } catch (e) {
+          list = [];
+        }
+        await idbSet('monthly_backups', list);
+      }
+      try { localStorage.removeItem(LEGACY_KEY); } catch (e) { /* abaikan */ }
+      backupsLoadedRef.current = true;
+      setBackups(prev => {
+        // Gabungkan dengan arsip yang mungkin sudah dibuat sebelum pemuatan selesai
+        const ids = new Set(prev.map(b => b.id));
+        return [...prev, ...(list || []).filter(b => !ids.has(b.id))];
+      });
+    }).catch(err => {
+      console.warn('[Laporan] Gagal memuat arsip snapshot dari IndexedDB:', err);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!backupsLoadedRef.current) return;
+    idbSet('monthly_backups', backups).catch(err => {
+      console.warn('[Laporan] Gagal menyimpan arsip snapshot:', err);
+      alert('Gagal menyimpan arsip snapshot di perangkat ini.');
+    });
   }, [backups]);
 
   const currentAssets = overrideAssets || asets;

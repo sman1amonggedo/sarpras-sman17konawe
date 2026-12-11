@@ -1,28 +1,19 @@
-// Antrian sinkronisasi offline-first.
+// Penghitung perubahan yang belum sampai ke server (untuk indikator di header).
 //
-// Data selalu disimpan ke localStorage dulu (lihat api.ts) sebelum dicoba dikirim ke Firestore -
-// jadi data TIDAK PERNAH hilang hanya karena koneksi terputus. Modul ini menangani bagian
-// berikutnya: kalau pengiriman ke Firestore gagal, dokumen itu dicatat di sini supaya bisa
-// otomatis dicoba lagi begitu koneksi pulih, tanpa operator perlu simpan ulang manual.
-import { saveDocumentClient, deleteDocumentClient } from './firebaseClient';
-
-const QUEUE_KEY = 'esarpras_pending_sync';
+// Antrean sesungguhnya disimpan oleh SDK Firestore di IndexedDB (lihat store.ts) dan otomatis
+// terkirim begitu online. Modul ini hanya mencatat di memori berapa penulisan yang masih
+// menunggu balasan server, supaya operator bisa melihatnya.
 
 export interface PendingSyncItem {
-  id: string; // `${collection}/${docId}`, dipakai untuk dedupe
-  collection: string;
-  docId: string;
-  op: 'set' | 'delete';
-  data?: any; // hanya untuk op 'set'
-  label: string; // teks ramah-pengguna, ditampilkan di badge/daftar tunggu
+  id: string;
+  label: string;
   createdAt: string;
-  attempts: number;
-  lastError?: string;
 }
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
-let isSyncing = false;
+const pending = new Map<number, PendingSyncItem>();
+let seq = 0;
 
 function notify(): void {
   listeners.forEach(l => {
@@ -30,118 +21,36 @@ function notify(): void {
   });
 }
 
-/** Berlangganan perubahan antrian (jumlah item / status sinkron). Kembalikan fungsi untuk berhenti. */
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', notify);
+  window.addEventListener('offline', notify);
+}
+
+/** Berlangganan perubahan jumlah data yang menunggu. Kembalikan fungsi untuk berhenti. */
 export function subscribeSyncQueue(listener: Listener): () => void {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 
-export function isSyncQueueFlushing(): boolean {
-  return isSyncing;
-}
-
-function readQueue(): PendingSyncItem[] {
-  try {
-    return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
-  } catch (e) {
-    return [];
-  }
-}
-
-function writeQueue(items: PendingSyncItem[]): void {
-  try {
-    localStorage.setItem(QUEUE_KEY, JSON.stringify(items));
-  } catch (e) {
-    // Kalau localStorage penuh, antrian retry ini boleh gagal tersimpan - data aslinya
-    // tetap aman di KEY_ASETS/dll (sudah tersimpan duluan sebelum ini dipanggil).
-    console.warn('[SyncQueue] Gagal menyimpan antrian sinkronisasi (localStorage penuh?):', e);
-  }
+/** Catat satu penulisan yang sedang menunggu server. Panggil fungsi hasilnya saat selesai. */
+export function trackWrite(label: string): (ok: boolean) => void {
+  const key = ++seq;
+  pending.set(key, { id: String(key), label, createdAt: new Date().toISOString() });
   notify();
+  return () => {
+    if (pending.delete(key)) notify();
+  };
 }
 
 export function getPendingSyncQueue(): PendingSyncItem[] {
-  return readQueue();
+  return Array.from(pending.values());
 }
 
 export function getPendingSyncCount(): number {
-  return readQueue().length;
+  return pending.size;
 }
 
-/** Catat dokumen yang gagal terkirim ke Firestore, supaya dicoba lagi nanti. */
-export function enqueuePendingSync(collection: string, docId: string, data: any, label: string): void {
-  const id = `${collection}/${docId}`;
-  const items = readQueue();
-  const idx = items.findIndex(i => i.id === id);
-  const entry: PendingSyncItem = {
-    id,
-    collection,
-    docId,
-    op: 'set',
-    data,
-    label,
-    createdAt: new Date().toISOString(),
-    attempts: idx >= 0 ? items[idx].attempts : 0,
-  };
-  if (idx >= 0) items[idx] = entry; else items.push(entry);
-  writeQueue(items);
-}
-
-/** Catat penghapusan yang gagal terkirim ke Firestore, supaya dicoba lagi nanti. */
-export function enqueuePendingDelete(collection: string, docId: string, label: string): void {
-  const id = `${collection}/${docId}`;
-  const items = readQueue();
-  const idx = items.findIndex(i => i.id === id);
-  const entry: PendingSyncItem = {
-    id,
-    collection,
-    docId,
-    op: 'delete',
-    label,
-    createdAt: new Date().toISOString(),
-    attempts: idx >= 0 ? items[idx].attempts : 0,
-  };
-  if (idx >= 0) items[idx] = entry; else items.push(entry);
-  writeQueue(items);
-}
-
-/** Hapus dari antrian setelah berhasil tersinkron (lewat flush maupun simpan ulang manual). */
-export function removePendingSync(collection: string, docId: string): void {
-  const id = `${collection}/${docId}`;
-  const items = readQueue();
-  const filtered = items.filter(i => i.id !== id);
-  if (filtered.length !== items.length) writeQueue(filtered);
-}
-
-/** Coba kirim ulang semua item dalam antrian. Aman dipanggil berkali-kali (tidak dobel jalan). */
-export async function flushPendingSyncQueue(): Promise<{ succeeded: number; failed: number }> {
-  if (isSyncing) return { succeeded: 0, failed: 0 };
-  const items = readQueue();
-  if (items.length === 0) return { succeeded: 0, failed: 0 };
-
-  isSyncing = true;
-  notify();
-
-  let succeeded = 0;
-  let failed = 0;
-  const remaining: PendingSyncItem[] = [];
-
-  for (const item of items) {
-    try {
-      if (item.op === 'delete') {
-        await deleteDocumentClient(item.collection, item.docId);
-      } else {
-        await saveDocumentClient(item.collection, item.docId, item.data);
-      }
-      succeeded++;
-    } catch (e: any) {
-      failed++;
-      remaining.push({ ...item, attempts: item.attempts + 1, lastError: e?.message || String(e) });
-    }
-  }
-
-  writeQueue(remaining);
-  isSyncing = false;
-  notify();
-
-  return { succeeded, failed };
+/** true saat ada data menunggu dan perangkat online (SDK sedang mencoba mengirim). */
+export function isSyncQueueFlushing(): boolean {
+  return pending.size > 0 && (typeof navigator === 'undefined' || navigator.onLine !== false);
 }

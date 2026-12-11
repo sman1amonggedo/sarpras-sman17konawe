@@ -14,7 +14,8 @@ import DokumenSarprasHub from './components/documents/DokumenSarprasHub';
 import MasterRuangManager from './components/MasterRuangManager';
 import QRScanner from './components/QRScanner';
 import SyncStatusBadge from './components/SyncStatusBadge';
-import { getPendingSyncCount, flushPendingSyncQueue } from './syncQueue';
+import { getPendingSyncCount } from './syncQueue';
+import { flushPendingSyncQueue, subscribeStore } from './store';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   LayoutDashboard,
@@ -169,85 +170,40 @@ export default function App() {
     }
   };
 
-  // Load datasets on mount & set up background real-time polling
+  const applyData = (result: ReturnType<typeof api.getSnapshot>) => {
+    setAsets(result.asets);
+    setPeminjamans(result.peminjamans);
+    setPemusnahans(result.pemusnahans);
+    setPemeliharaans(result.pemeliharaans);
+    setOpnameEntries(result.opnameEntries);
+    setOpnameMasterList(result.opnameMasterList);
+    setPengaturan(result.pengaturan);
+    setBhp(result.bhp);
+    setPengambilanBhp(result.pengambilanBhp);
+    setKeluhan(result.keluhan || []);
+    setMasterRuangs(api.getMasterRuangs());
+    setAuditLogs(api.getAuditLogs());
+  };
+
+  // Muat data saat aplikasi dibuka, lalu ikuti perubahan secara langsung. Tidak ada lagi unduh
+  // ulang seluruh data tiap 30 detik: data dibaca dari IndexedDB perangkat, dan listener Firestore
+  // hanya mengirim perubahan dari perangkat lain (lihat store.ts).
   useEffect(() => {
     loadAllData();
-
-    // 1. Silent background auto-polling every 30 seconds for multi-device real-time sync
-    const pollInterval = setInterval(() => {
-      api.getAll().then(result => {
-        setAsets(result.asets);
-        setPeminjamans(result.peminjamans);
-        setPemusnahans(result.pemusnahans);
-        setPemeliharaans(result.pemeliharaans);
-        setOpnameEntries(result.opnameEntries);
-        setOpnameMasterList(result.opnameMasterList);
-        setPengaturan(result.pengaturan);
-        setBhp(result.bhp);
-        setPengambilanBhp(result.pengambilanBhp);
-        setKeluhan(result.keluhan || []);
-        setMasterRuangs(api.getMasterRuangs());
-        setSyncStatus('online');
-      }).catch(err => {
-        console.warn('Silent auto-sync poll error:', err);
-      });
-      // Selagi online, coba kirim ulang data yang sempat tertunda (kalau ada).
-      if (navigator.onLine) flushPendingSyncQueue();
-    }, 30000);
-
-    // 2. Re-sync immediately when phone screen unlocks, tab comes to focus, or network re-connects
-    const handleFocusOrOnline = () => {
-      api.getAll().then(result => {
-        setAsets(result.asets);
-        setPeminjamans(result.peminjamans);
-        setPemusnahans(result.pemusnahans);
-        setPemeliharaans(result.pemeliharaans);
-        setOpnameEntries(result.opnameEntries);
-        setOpnameMasterList(result.opnameMasterList);
-        setPengaturan(result.pengaturan);
-        setBhp(result.bhp);
-        setPengambilanBhp(result.pengambilanBhp);
-        setKeluhan(result.keluhan || []);
-        setMasterRuangs(api.getMasterRuangs());
-        setSyncStatus('online');
-      }).catch(err => {
-        console.warn('Focus re-sync error:', err);
-      });
-      // Koneksi baru pulih (atau tab baru fokus lagi) - langsung coba kirim data yang tertunda,
-      // supaya operator tidak perlu buka ulang item yang gagal tersimpan untuk mencobanya lagi.
-      if (navigator.onLine) flushPendingSyncQueue();
-    };
-
-    // Coba kirim antrian yang tersisa dari sesi sebelumnya begitu aplikasi dibuka (kalau online).
-    if (navigator.onLine) flushPendingSyncQueue();
-
-    window.addEventListener('focus', handleFocusOrOnline);
-    window.addEventListener('online', handleFocusOrOnline);
-
-    return () => {
-      clearInterval(pollInterval);
-      window.removeEventListener('focus', handleFocusOrOnline);
-      window.removeEventListener('online', handleFocusOrOnline);
-    };
+    const unsubscribe = subscribeStore(() => {
+      applyData(api.getSnapshot());
+      setSyncStatus('online');
+    });
+    return unsubscribe;
   }, []);
 
   const loadAllData = async (showProgress = true, isManual = false) => {
     if (showProgress) setIsLoading(true);
     else setIsRefreshing(true);
-    
+
     try {
       const result = await api.getAll();
-      setAsets(result.asets);
-      setPeminjamans(result.peminjamans);
-      setPemusnahans(result.pemusnahans);
-      setPemeliharaans(result.pemeliharaans);
-      setOpnameEntries(result.opnameEntries);
-      setOpnameMasterList(result.opnameMasterList);
-      setPengaturan(result.pengaturan);
-      setBhp(result.bhp);
-      setPengambilanBhp(result.pengambilanBhp);
-      setKeluhan(result.keluhan || []);
-      setMasterRuangs(api.getMasterRuangs());
+      applyData(result);
       setSyncStatus('online');
 
       // Selagi berhasil terhubung, kirim juga data yang sempat tertunda (kalau ada).

@@ -1,5 +1,14 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getFirestore, doc, getDocFromServer, getDocsFromServer, setDoc, deleteDoc, collection, Firestore } from 'firebase/firestore';
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  CACHE_SIZE_UNLIMITED,
+  doc,
+  getDocFromServer,
+  Firestore
+} from 'firebase/firestore';
 
 export interface FirebaseWebConfig {
   apiKey: string;
@@ -95,7 +104,23 @@ export function getClientFirestore(): Firestore | null {
       ? config.firestoreDatabaseId 
       : undefined;
 
-    cachedClientDb = getFirestore(currentAppInstance, databaseId);
+    // Simpan salinan database di IndexedDB perangkat (bukan localStorage): data bisa dibuka dan
+    // diubah saat offline, perubahan diantre dan otomatis terkirim begitu online. Tanpa batas
+    // ukuran supaya data opname (beserta fotonya) tidak dibuang otomatis dari cache.
+    try {
+      const settings = {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+          cacheSizeBytes: CACHE_SIZE_UNLIMITED
+        })
+      };
+      cachedClientDb = databaseId
+        ? initializeFirestore(currentAppInstance, settings, databaseId)
+        : initializeFirestore(currentAppInstance, settings);
+    } catch (initErr) {
+      // Sudah pernah diinisialisasi (mis. setelah ganti konfigurasi) - pakai instance yang ada.
+      cachedClientDb = getFirestore(currentAppInstance, databaseId as string);
+    }
     console.log('[Firebase Client]: Firestore Client Web SDK berhasil diinisialisasi untuk project:', config.projectId);
     return cachedClientDb;
   } catch (err) {
@@ -196,148 +221,3 @@ export async function testFirebaseClientConnection(): Promise<{ success: boolean
   }
 }
 
-/**
- * Ambil semua data dari Firestore Client SDK
- */
-export async function getAllDataFromClientFirebase(): Promise<{
-  asets: any[] | null;
-  peminjamans: any[] | null;
-  pemusnahans: any[] | null;
-  pemeliharaans: any[] | null;
-  opnameEntries: any[] | null;
-  opnameMasterList: any[] | null;
-  bhp: any[] | null;
-  pengambilanBhp: any[] | null;
-  keluhan: any[] | null;
-  pengaturan: any;
-  masterRuangs: any[] | null;
-} | null> {
-  const db = getClientFirestore();
-  if (!db) return null;
-
-  try {
-    // 1. Pengaturan
-    let pengaturan: any = null;
-    try {
-      const docRef = doc(db, 'pengaturan', 'default');
-      const snap = await getDocFromServer(docRef);
-      if (snap.exists()) {
-        pengaturan = snap.data();
-      }
-    } catch (e) {
-      console.warn('[Firebase Client] Gagal memuat pengaturan:', e);
-    }
-
-    // Master Ruangan disimpan sebagai 1 dokumen; null = belum ada / gagal diambil.
-    let masterRuangs: any[] | null = null;
-    try {
-      const snap = await getDocFromServer(doc(db, 'pengaturan', 'master_ruangs'));
-      const daftar = snap.data()?.daftar;
-      if (Array.isArray(daftar) && daftar.length > 0) masterRuangs = daftar;
-    } catch (e) {
-      console.warn('[Firebase Client] Gagal memuat master ruangan:', e);
-    }
-
-    // 2. Helper ambil koleksi. Mengembalikan null (bukan array kosong) saat gagal,
-    // supaya pemanggil tahu ini "gagal ambil data" dan TIDAK menimpa cache lokal
-    // dengan data kosong - itu yang menyebabkan aset tampil 0 saat koneksi terputus sesaat.
-    const fetchColl = async (collName: string): Promise<any[] | null> => {
-      try {
-        const snap = await getDocsFromServer(collection(db, collName));
-        const items: any[] = [];
-        snap.forEach(d => {
-          items.push({ id: d.id, ...d.data() });
-        });
-        return items;
-      } catch (e) {
-        console.warn(`[Firebase Client] Gagal memuat koleksi ${collName}:`, e);
-        return null;
-      }
-    };
-
-    const [asets, peminjamans, pemusnahans, pemeliharaans, opnameEntries, opnameMasterList, bhp, pengambilanBhp, keluhan] = await Promise.all([
-      fetchColl('asets'),
-      fetchColl('peminjamans'),
-      fetchColl('pemusnahans'),
-      fetchColl('pemeliharaans'),
-      fetchColl('opname_2026'),
-      fetchColl('opname_master_2026'),
-      fetchColl('bhp'),
-      fetchColl('pengambilan_bhp'),
-      fetchColl('keluhan')
-    ]);
-
-    return {
-      pengaturan,
-      masterRuangs,
-      asets,
-      peminjamans,
-      pemusnahans,
-      pemeliharaans,
-      opnameEntries,
-      opnameMasterList,
-      bhp,
-      pengambilanBhp,
-      keluhan
-    };
-  } catch (err) {
-    console.error('[Firebase Client getAllData Error]:', err);
-    return null;
-  }
-}
-
-// Saat koneksi benar-benar terputus, setDoc()/deleteDoc() dari SDK Firestore TIDAK langsung
-// gagal - keduanya menunggu tanpa batas waktu sampai berhasil terkirim (perilaku bawaan SDK,
-// menganggu akan online lagi nanti), sehingga tombol Simpan bisa "loading" selamanya tanpa
-// pernah gagal maupun berhasil. Race dengan timeout ini supaya setelah beberapa detik dianggap
-// gagal-untuk-saat-ini, data otomatis masuk antrian offline (lihat syncSetOrQueue di api.ts)
-// dan tombol Simpan tidak menggantung - percobaan asli tetap berjalan di background dan boleh
-// saja berhasil belakangan (menulis data yang sama, aman karena pakai merge/idempotent).
-const WRITE_TIMEOUT_MS = 8000;
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`[Firebase Client] Timeout (${ms}ms) menunggu ${label} - kemungkinan sedang offline.`));
-    }, ms);
-    promise.then(
-      (val) => { clearTimeout(timer); resolve(val); },
-      (err) => { clearTimeout(timer); reject(err); }
-    );
-  });
-}
-
-/**
- * Simpan dokumen ke Firestore Client SDK
- */
-export async function saveDocumentClient(collName: string, docId: string, data: any): Promise<void> {
-  const db = getClientFirestore();
-  if (!db) return;
-
-  try {
-    const docRef = doc(db, collName, docId);
-    // Bersihkan undefined values agar tidak ditolak Firestore
-    const cleanData = JSON.parse(JSON.stringify(data));
-    await withTimeout(setDoc(docRef, cleanData, { merge: true }), WRITE_TIMEOUT_MS, `simpan ${collName}/${docId}`);
-    console.log(`[Firebase Client] Berhasil menyimpan ${collName}/${docId}`);
-  } catch (err) {
-    console.error(`[Firebase Client Save Error ${collName}/${docId}]:`, err);
-    throw err;
-  }
-}
-
-/**
- * Hapus dokumen dari Firestore Client SDK
- */
-export async function deleteDocumentClient(collName: string, docId: string): Promise<void> {
-  const db = getClientFirestore();
-  if (!db) return;
-
-  try {
-    const docRef = doc(db, collName, docId);
-    await withTimeout(deleteDoc(docRef), WRITE_TIMEOUT_MS, `hapus ${collName}/${docId}`);
-    console.log(`[Firebase Client] Berhasil menghapus ${collName}/${docId}`);
-  } catch (err) {
-    console.error(`[Firebase Client Delete Error ${collName}/${docId}]:`, err);
-    throw err;
-  }
-}

@@ -23,7 +23,7 @@ export default function SyncStatusBadge() {
       const newFlushing = isSyncQueueFlushing();
 
       // Baru selesai mengirim dan antrian jadi kosong -> tampilkan tanda centang beberapa detik
-      if (prevFlushingRef.current && !newFlushing && newCount === 0 && prevCountRef.current > 0) {
+      if (newCount === 0 && prevCountRef.current > 0 && navigator.onLine !== false) {
         setJustSynced(true);
         if (flashTimer.current) clearTimeout(flashTimer.current);
         flashTimer.current = setTimeout(() => setJustSynced(false), 4000);

@@ -993,7 +993,7 @@ export default function AsetTab({
       if (currentAset.satuan && !customSatuans.includes(currentAset.satuan)) {
         const updated = [...customSatuans, currentAset.satuan];
         setCustomSatuans(updated);
-        localStorage.setItem('custom_satuans', JSON.stringify(updated));
+        try { localStorage.setItem('custom_satuans', JSON.stringify(updated)); } catch (e) { /* daftar satuan opsional */ }
       }
 
       const finalAset = {
