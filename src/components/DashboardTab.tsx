@@ -163,7 +163,7 @@ export default function DashboardTab({
   const bhpLowStockItems = bhp.filter(item => {
     const minThreshold = (item.stokMinimum !== undefined && item.stokMinimum > 0)
       ? item.stokMinimum
-      : Math.max(2, Math.ceil(item.stokAwal * 0.25)); // Default ambang batas 25% stok awal atau min 2
+      : 1; // Batas minimum bawaan: 1
     return item.stokSekarang <= minThreshold;
   });
 
@@ -250,7 +250,7 @@ export default function DashboardTab({
                   {bhpLowStockItems.slice(0, 6).map((item) => {
                     const threshold = (item.stokMinimum !== undefined && item.stokMinimum > 0)
                       ? item.stokMinimum
-                      : Math.max(2, Math.ceil(item.stokAwal * 0.25));
+                      : 1; // Batas minimum bawaan: 1
                     const isZero = item.stokSekarang === 0;
 
                     return (

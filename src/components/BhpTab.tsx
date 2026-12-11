@@ -241,7 +241,7 @@ export default function BhpTab({
     merek: '',
     kategori: 'Alat Tulis Kantor (ATK)' as KategoriBHP,
     stokAwal: 10,
-    stokMinimum: 3,
+    stokMinimum: 1,
     satuan: 'Rim',
     lokasiPenyimpanan: '',
     catatan: '',
@@ -278,7 +278,7 @@ export default function BhpTab({
     const ratio = item.stokAwal > 0 ? (item.stokSekarang / item.stokAwal) : 0;
     const minThreshold = (item.stokMinimum !== undefined && item.stokMinimum > 0)
       ? item.stokMinimum
-      : Math.max(2, Math.ceil(item.stokAwal * 0.25));
+      : 1; // Batas minimum bawaan: 1
 
     if (stockStatusFilter === 'Aman') {
       matchesStatus = item.stokSekarang > minThreshold && ratio > 0.5;
@@ -321,7 +321,7 @@ export default function BhpTab({
         merek: item.merek,
         kategori: item.kategori,
         stokAwal: item.stokAwal,
-        stokMinimum: item.stokMinimum ?? Math.max(1, Math.ceil(item.stokAwal * 0.25)),
+        stokMinimum: item.stokMinimum ?? 1,
         satuan: item.satuan,
         lokasiPenyimpanan: item.lokasiPenyimpanan,
         catatan: item.catatan || '',
@@ -341,7 +341,7 @@ export default function BhpTab({
         merek: '',
         kategori: 'Alat Tulis Kantor (ATK)',
         stokAwal: 10,
-        stokMinimum: 3,
+        stokMinimum: 1,
         satuan: 'Rim',
         lokasiPenyimpanan: '',
         catatan: '',
@@ -375,7 +375,7 @@ export default function BhpTab({
         kategori: bhpForm.kategori,
         stokAwal: Number(bhpForm.stokAwal),
         stokSekarang: editingBhp ? Math.min(Number(bhpForm.stokAwal), editingBhp.stokSekarang + (Number(bhpForm.stokAwal) - editingBhp.stokAwal)) : Number(bhpForm.stokAwal),
-        stokMinimum: Number(bhpForm.stokMinimum || 2),
+        stokMinimum: Number(bhpForm.stokMinimum || 1),
         satuan: bhpForm.satuan,
         lokasiPenyimpanan: bhpForm.lokasiPenyimpanan,
         catatan: bhpForm.catatan,
@@ -1162,7 +1162,7 @@ export default function BhpTab({
                 const ratio = item.stokAwal > 0 ? (item.stokSekarang / item.stokAwal) : 0;
                 const minThreshold = (item.stokMinimum !== undefined && item.stokMinimum > 0)
                   ? item.stokMinimum
-                  : Math.max(2, Math.ceil(item.stokAwal * 0.25));
+                  : 1; // Batas minimum bawaan: 1
                 const isOutOfStock = item.stokSekarang === 0;
                 const isCriticalStock = !isOutOfStock && item.stokSekarang <= minThreshold;
                 const isLowStock = !isOutOfStock && !isCriticalStock && ratio <= 0.5;
