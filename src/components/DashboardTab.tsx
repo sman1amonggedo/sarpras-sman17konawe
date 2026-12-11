@@ -161,6 +161,8 @@ export default function DashboardTab({
 
   // 5. BHP Low Stock & Critical Restock Detection
   const bhpLowStockItems = bhp.filter(item => {
+    // stokMinimum 0 = barang lama (sebelum 2026) yang sudah tidak ada fisiknya: tanpa peringatan
+    if (item.stokMinimum === 0) return false;
     const minThreshold = (item.stokMinimum !== undefined && item.stokMinimum > 0)
       ? item.stokMinimum
       : 1; // Batas minimum bawaan: 1

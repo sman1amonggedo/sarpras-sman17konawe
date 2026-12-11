@@ -283,7 +283,7 @@ export default function BhpTab({
     if (stockStatusFilter === 'Aman') {
       matchesStatus = item.stokSekarang > minThreshold && ratio > 0.5;
     } else if (stockStatusFilter === 'Kritis') {
-      matchesStatus = item.stokSekarang <= minThreshold;
+      matchesStatus = item.stokMinimum !== 0 && item.stokSekarang <= minThreshold;
     } else if (stockStatusFilter === 'Hampir Habis') {
       matchesStatus = item.stokSekarang > 0 && ratio <= 0.5;
     } else if (stockStatusFilter === 'Habis') {
@@ -375,7 +375,7 @@ export default function BhpTab({
         kategori: bhpForm.kategori,
         stokAwal: Number(bhpForm.stokAwal),
         stokSekarang: editingBhp ? Math.min(Number(bhpForm.stokAwal), editingBhp.stokSekarang + (Number(bhpForm.stokAwal) - editingBhp.stokAwal)) : Number(bhpForm.stokAwal),
-        stokMinimum: Number(bhpForm.stokMinimum || 1),
+        stokMinimum: bhpForm.stokMinimum === 0 ? 0 : Number(bhpForm.stokMinimum || 1), // 0 = tanpa peringatan stok
         satuan: bhpForm.satuan,
         lokasiPenyimpanan: bhpForm.lokasiPenyimpanan,
         catatan: bhpForm.catatan,
@@ -1163,6 +1163,8 @@ export default function BhpTab({
                 const minThreshold = (item.stokMinimum !== undefined && item.stokMinimum > 0)
                   ? item.stokMinimum
                   : 1; // Batas minimum bawaan: 1
+                // stokMinimum 0 = barang lama (sebelum 2026) yang sudah tidak ada fisiknya: tanpa peringatan
+                const isArsip = item.stokMinimum === 0 && item.stokSekarang === 0;
                 const isOutOfStock = item.stokSekarang === 0;
                 const isCriticalStock = !isOutOfStock && item.stokSekarang <= minThreshold;
                 const isLowStock = !isOutOfStock && !isCriticalStock && ratio <= 0.5;
@@ -1174,6 +1176,7 @@ export default function BhpTab({
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     className={`bg-white rounded-2xl border overflow-hidden shadow-xs flex flex-col justify-between hover:shadow-md transition-all duration-200 ${
+                      isArsip ? 'border-slate-200 opacity-75' :
                       isOutOfStock ? 'border-rose-200 ring-1 ring-rose-300/30' :
                       isCriticalStock ? 'border-amber-200 ring-1 ring-amber-300/30' :
                       'border-slate-100 hover:border-slate-200'
@@ -1201,12 +1204,13 @@ export default function BhpTab({
                       </span>
                       
                       <span className={`absolute top-3 right-3 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-xs ${
+                        isArsip ? 'text-slate-500 bg-slate-100 border border-slate-200' :
                         isOutOfStock ? 'text-rose-600 bg-rose-50 border border-rose-200' :
                         isCriticalStock ? 'text-rose-700 bg-amber-50 border border-amber-200 animate-pulse' :
                         isLowStock ? 'text-amber-600 bg-white/90' :
                         'text-emerald-600 bg-white/90'
                       }`}>
-                        {isOutOfStock ? 'Habis (0)' : isCriticalStock ? `Mencapai Min (${item.stokSekarang}/${minThreshold})` : isLowStock ? 'Hampir Habis' : 'Stok Aman'}
+                        {isArsip ? 'Stok Lama (0)' : isOutOfStock ? 'Habis (0)' : isCriticalStock ? `Mencapai Min (${item.stokSekarang}/${minThreshold})` : isLowStock ? 'Hampir Habis' : 'Stok Aman'}
                       </span>
 
                       {/* Category Pill */}
