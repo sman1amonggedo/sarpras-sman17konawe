@@ -279,7 +279,7 @@ export interface AuditLog {
   id: string; // e.g. LOG-2026-0001
   timestamp: string; // ISO / Wita formatted string
   operator: string; // 'Nursamsi Muslim Widuri, S.Pd.' | 'Alwing' | 'Apriadi'
-  action: 'TAMBAH_ASET' | 'EDIT_ASET' | 'PINDAH_ASET' | 'HAPUS_ASET' | 'PINJAM_ASET' | 'KEMBALI_ASET' | 'PEMUSNAHAN_ASET' | 'PEMELIHARAAN_ASET' | 'TAMBAH_BHP' | 'EDIT_BHP' | 'HAPUS_BHP' | 'AMBIL_BHP' | 'UBAH_PENGATURAN' | 'KELOLA_RUANG';
+  action: 'TAMBAH_ASET' | 'EDIT_ASET' | 'PINDAH_ASET' | 'HAPUS_ASET' | 'PINJAM_ASET' | 'KEMBALI_ASET' | 'PEMUSNAHAN_ASET' | 'PEMELIHARAAN_ASET' | 'TAMBAH_BHP' | 'EDIT_BHP' | 'HAPUS_BHP' | 'AMBIL_BHP' | 'TAMBAH_STOK_BHP' | 'HAPUS_TAMBAH_STOK_BHP' | 'UBAH_PENGATURAN' | 'KELOLA_RUANG';
   target: string;
   details: string;
 }
@@ -352,6 +352,26 @@ export interface BarangHabisPakai {
   lokasiPenyimpanan: string; // e.g. Lemari TU, Gudang Sekolah, dll.
   catatan?: string;
   fotoUrl?: string; // URL Google Drive or Base64/Unsplash
+  tahunPembelian?: number; // WAJIB untuk data baru; data lama diambil dari kode (BHP-2023-xxxx)
+  tanggalPembelian?: string; // opsional (YYYY-MM-DD) - boleh kosong kalau tidak ada bukti tanggal
+  sumberDana?: string; // opsional, mis. BOSP Reguler / Komite
+  updatedAt?: string;
+}
+
+// Catatan pembelian ulang / tambah stok BHP (barang yang sama dibeli lagi)
+export interface PenambahanBHP {
+  id: string; // e.g. TBH-2026-0001
+  bhpId: string;
+  namaBhp: string;
+  satuan: string;
+  jumlah: number;
+  tahunPembelian: number; // WAJIB - laporan mengikuti tahun ini
+  tanggalPembelian?: string; // opsional (YYYY-MM-DD)
+  sumberDana?: string;
+  hargaSatuan?: number;
+  keterangan?: string; // mis. nomor nota
+  petugas?: string;
+  createdAt?: string;
   updatedAt?: string;
 }
 

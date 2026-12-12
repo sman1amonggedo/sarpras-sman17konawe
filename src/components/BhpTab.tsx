@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BarangHabisPakai, PengambilanBHP, PengaturanSekolah, KategoriBHP, Aset, KategoriAset, KondisiAset, MasterRuang, StandardRuang } from '../types';
+import { BarangHabisPakai, PengambilanBHP, PenambahanBHP, PengaturanSekolah, KategoriBHP, Aset, KategoriAset, KondisiAset, MasterRuang, StandardRuang } from '../types';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { motion, AnimatePresence } from 'motion/react';
@@ -32,11 +32,15 @@ import {
   Camera,
   Loader2,
   FolderOpen,
-  MoveRight
+  MoveRight,
+  PackagePlus
 } from 'lucide-react';
 
 import { SULTRA_LOGO_BASE64, SCHOOL_LOGO_BASE64 } from '../assets/logoBase64';
 import { localDate } from '../utils/localDate';
+import BhpTambahStokModal from './BhpTambahStokModal';
+import BhpLaporanSemester from './BhpLaporanSemester';
+import { tahunBhp, daftarTahunPilihan, formatTanggal } from '../utils/bhpLaporan';
 
 const compressImage = (file: File, maxWidth: number = 800, maxHeight: number = 800, quality: number = 0.7): Promise<string> => {
   return new Promise((resolve) => {
@@ -89,6 +93,9 @@ interface BhpTabProps {
   onSaveBhp: (item: BarangHabisPakai) => Promise<void>;
   onDeleteBhp: (id: string) => Promise<void>;
   onSavePengambilanBhp: (pengambilan: PengambilanBHP) => Promise<void>;
+  penambahanBhp?: PenambahanBHP[];
+  onSavePenambahanBhp?: (p: PenambahanBHP) => Promise<void>;
+  onDeletePenambahanBhp?: (id: string) => Promise<void>;
   onMoveBhpToAset?: (bhpItem: BarangHabisPakai, asetData: Aset) => Promise<void>;
   masterRuangs?: MasterRuang[];
   onQuickAddRuang?: (nama: string) => Promise<MasterRuang | void> | void;
@@ -102,6 +109,9 @@ export default function BhpTab({
   onSaveBhp,
   onDeleteBhp,
   onSavePengambilanBhp,
+  penambahanBhp = [],
+  onSavePenambahanBhp,
+  onDeletePenambahanBhp,
   onMoveBhpToAset,
   masterRuangs = [],
   onQuickAddRuang,
@@ -124,7 +134,12 @@ export default function BhpTab({
   const spaces: StandardRuang[] = masterRuangs && masterRuangs.length > 0
     ? masterRuangs.map(r => r.nama)
     : defaultSpaces;
-  const [activeSubTab, setActiveSubTab] = useState<'stok' | 'log'>('stok');
+  const [activeSubTab, setActiveSubTab] = useState<'stok' | 'log' | 'tambah'>('stok');
+  const [tambahStokItem, setTambahStokItem] = useState<BarangHabisPakai | null>(null);
+  const [showLaporanSemester, setShowLaporanSemester] = useState(false);
+  const [tahunFilter, setTahunFilter] = useState<string>('Semua');
+  const tahunPilihan = daftarTahunPilihan(bhp.map(tahunBhp));
+  const tahunDipakai = Array.from(new Set(bhp.map(tahunBhp))).sort((a, b) => b - a);
 
   // State untuk Fitur "Pindahkan ke Aset Tetap" (koreksi salah kategori input)
   const [selectedBhpForMove, setSelectedBhpForMove] = useState<BarangHabisPakai | null>(null);
@@ -145,7 +160,7 @@ export default function BhpTab({
       ruangLokasi: matchedRuang,
       kondisi: 'Baik',
       sumberDana: '',
-      tahunPerolehan: new Date().getFullYear(),
+      tahunPerolehan: tahunBhp(item),
     });
   };
 
@@ -245,7 +260,10 @@ export default function BhpTab({
     satuan: 'Rim',
     lokasiPenyimpanan: '',
     catatan: '',
-    fotoUrl: ''
+    fotoUrl: '',
+    tahunPembelian: new Date().getFullYear(),
+    tanggalPembelian: '',
+    sumberDana: ''
   });
 
   // Form states - Pengambilan
@@ -273,6 +291,7 @@ export default function BhpTab({
                           (item.merek || '').toLowerCase().includes(qBhp) ||
                           (item.id || '').toLowerCase().includes(qBhp);
     const matchesCategory = categoryFilter === 'Semua' || item.kategori === categoryFilter;
+    const matchesTahun = tahunFilter === 'Semua' || String(tahunBhp(item)) === tahunFilter;
     
     let matchesStatus = true;
     const ratio = item.stokAwal > 0 ? (item.stokSekarang / item.stokAwal) : 0;
@@ -290,7 +309,7 @@ export default function BhpTab({
       matchesStatus = item.stokSekarang === 0;
     }
 
-    return matchesSearch && matchesCategory && matchesStatus;
+    return matchesSearch && matchesCategory && matchesStatus && matchesTahun;
   });
 
   // Filtered Logs
@@ -325,7 +344,10 @@ export default function BhpTab({
         satuan: item.satuan,
         lokasiPenyimpanan: item.lokasiPenyimpanan,
         catatan: item.catatan || '',
-        fotoUrl: item.fotoUrl || ''
+        fotoUrl: item.fotoUrl || '',
+        tahunPembelian: tahunBhp(item),
+        tanggalPembelian: item.tanggalPembelian || '',
+        sumberDana: item.sumberDana || ''
       });
     } else {
       setEditingBhp(null);
@@ -334,7 +356,8 @@ export default function BhpTab({
         const num = parseInt(parts[parts.length - 1] || '0', 10);
         return !isNaN(num) && num > max ? num : max;
       }, 0);
-      const nextId = `BHP-2026-${String(Math.max(bhp.length + 1, maxSeq + 1)).padStart(4, '0')}`;
+      const tahunBaru = new Date().getFullYear();
+      const nextId = `BHP-${tahunBaru}-${String(Math.max(bhp.length + 1, maxSeq + 1)).padStart(4, '0')}`;
       setBhpForm({
         id: nextId,
         nama: '',
@@ -345,7 +368,10 @@ export default function BhpTab({
         satuan: 'Rim',
         lokasiPenyimpanan: '',
         catatan: '',
-        fotoUrl: ''
+        fotoUrl: '',
+        tahunPembelian: tahunBaru,
+        tanggalPembelian: '',
+        sumberDana: ''
       });
     }
     setIsBhpModalOpen(true);
@@ -359,6 +385,14 @@ export default function BhpTab({
       alert('Mohon isi semua field wajib!');
       return;
     }
+    if (!bhpForm.tahunPembelian) {
+      alert('Tahun pembelian wajib diisi!');
+      return;
+    }
+    if (bhpForm.tanggalPembelian && Number(bhpForm.tanggalPembelian.slice(0, 4)) !== Number(bhpForm.tahunPembelian) &&
+      !confirm(`Tanggal beli (${bhpForm.tanggalPembelian.slice(0, 4)}) berbeda dengan tahun yang dilaporkan (${bhpForm.tahunPembelian}).\nBarang ini akan masuk laporan tahun ${bhpForm.tahunPembelian}. Lanjutkan?`)) {
+      return;
+    }
 
     // Required photo validation as per: "untuk data barang habis pakai, tetap harus ada foto barang saat inputnya"
     if (!bhpForm.fotoUrl) {
@@ -369,6 +403,7 @@ export default function BhpTab({
     setIsSavingBhp(true);
     try {
       const itemToSave: BarangHabisPakai = {
+        ...(editingBhp || {}),
         id: bhpForm.id,
         nama: bhpForm.nama,
         merek: bhpForm.merek || '-',
@@ -379,7 +414,11 @@ export default function BhpTab({
         satuan: bhpForm.satuan,
         lokasiPenyimpanan: bhpForm.lokasiPenyimpanan,
         catatan: bhpForm.catatan,
-        fotoUrl: bhpForm.fotoUrl
+        fotoUrl: bhpForm.fotoUrl,
+        tahunPembelian: Number(bhpForm.tahunPembelian),
+        tanggalPembelian: bhpForm.tanggalPembelian || '',
+        sumberDana: bhpForm.sumberDana || '',
+        updatedAt: new Date().toISOString()
       };
 
       // If editing, adjust current stock proportionally or keep it updated
@@ -1065,6 +1104,15 @@ export default function BhpTab({
           </button>
           
           <button
+            onClick={() => setShowLaporanSemester(true)}
+            className="flex-1 md:flex-none py-2 px-4 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold rounded-xl transition shadow-xs flex items-center justify-center gap-2 cursor-pointer border border-slate-200"
+            title="Laporan mutasi persediaan BHP per semester (PDF / Excel)"
+          >
+            <FileText size={14} className="text-emerald-600" />
+            Laporan Semester
+          </button>
+
+          <button
             onClick={() => openBhpModal()}
             className="flex-1 md:flex-none py-2 px-4 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl transition shadow-sm hover:scale-102 active:scale-98 flex items-center justify-center gap-2 cursor-pointer"
           >
@@ -1097,6 +1145,17 @@ export default function BhpTab({
         >
           <ClipboardList size={16} />
           Log Pengambilan Guru/Staf ({pengambilanBhp.length})
+        </button>
+        <button
+          onClick={() => setActiveSubTab('tambah')}
+          className={`px-5 py-3 text-xs font-bold tracking-wide border-b-2 transition flex items-center gap-2 cursor-pointer ${
+            activeSubTab === 'tambah'
+              ? 'border-indigo-600 text-indigo-600'
+              : 'border-transparent text-slate-400 hover:text-slate-600'
+          }`}
+        >
+          <PackagePlus size={16} />
+          Log Penambahan Stok ({penambahanBhp.length})
         </button>
       </div>
 
@@ -1136,6 +1195,22 @@ export default function BhpTab({
                 </select>
               </div>
 
+              {/* Tahun Pembelian Filter */}
+              <div className="flex items-center gap-2 bg-white px-3 py-1.5 border border-slate-100 rounded-xl">
+                <Calendar size={14} className="text-slate-400" />
+                <span className="text-[10px] text-slate-400 font-bold uppercase">Tahun Beli:</span>
+                <select
+                  value={tahunFilter}
+                  onChange={(e) => setTahunFilter(e.target.value)}
+                  className="bg-transparent border-none text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
+                >
+                  <option value="Semua">Semua Tahun</option>
+                  {tahunDipakai.map((y) => (
+                    <option key={y} value={String(y)}>{y}</option>
+                  ))}
+                </select>
+              </div>
+
               {/* Stock Status Filter */}
               <div className="flex items-center gap-2 bg-white px-3 py-1.5 border border-slate-100 rounded-xl">
                 <Layers size={14} className="text-slate-400" />
@@ -1159,7 +1234,7 @@ export default function BhpTab({
           {filteredBhp.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {filteredBhp.map((item) => {
-                const ratio = item.stokAwal > 0 ? (item.stokSekarang / item.stokAwal) : 0;
+                const ratio = item.stokAwal > 0 ? Math.min(1, item.stokSekarang / item.stokAwal) : 0;
                 const minThreshold = (item.stokMinimum !== undefined && item.stokMinimum > 0)
                   ? item.stokMinimum
                   : 1; // Batas minimum bawaan: 1
@@ -1230,6 +1305,10 @@ export default function BhpTab({
                             <MapPin size={11} className="text-slate-400" />
                             <span>{item.lokasiPenyimpanan}</span>
                           </div>
+                          <div className="flex items-center gap-1.5 mt-1.5 text-[10px] text-slate-500 font-semibold bg-slate-50 py-1 px-2.5 rounded-lg w-fit">
+                            <Calendar size={11} className="text-slate-400" />
+                            <span>Tahun beli: {tahunBhp(item)}{item.tanggalPembelian ? ` (${formatTanggal(item.tanggalPembelian)})` : ''}</span>
+                          </div>
                         </div>
 
                       {/* Stock Progress Indicators */}
@@ -1286,6 +1365,17 @@ export default function BhpTab({
                         <TrendingDown size={13} />
                         Ambil Jatah
                       </button>
+
+                      {onSavePenambahanBhp && (
+                        <button
+                          onClick={() => setTambahStokItem(item)}
+                          className="flex-1 py-2 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                          title="Catat pembelian / tambah stok barang ini"
+                        >
+                          <PackagePlus size={13} />
+                          Tambah Stok
+                        </button>
+                      )}
                       
                       {userRole === 'admin' && (
                         <>
@@ -1330,6 +1420,73 @@ export default function BhpTab({
           )}
 
         </div>
+      )}
+
+      {/* Sub-Tab 3: LOG PENAMBAHAN STOK (PEMBELIAN ULANG) */}
+      {activeSubTab === 'tambah' && (
+        <div className="bg-white rounded-2xl border border-slate-100 overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 text-slate-500">
+              <tr>
+                {['Tahun / Tanggal Beli', 'Barang', 'Jumlah', 'Sumber Dana', 'Harga Satuan', 'Keterangan', 'Petugas', ''].map(h => (
+                  <th key={h} className="px-3 py-2.5 text-left font-bold">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {penambahanBhp.length === 0 && (
+                <tr><td colSpan={8} className="px-3 py-10 text-center text-slate-400">Belum ada catatan tambah stok. Gunakan tombol "Tambah Stok" pada kartu barang.</td></tr>
+              )}
+              {[...penambahanBhp]
+                .sort((a, b) => (b.tanggalPembelian || `${b.tahunPembelian}`).localeCompare(a.tanggalPembelian || `${a.tahunPembelian}`) || (b.createdAt || '').localeCompare(a.createdAt || ''))
+                .map(p => (
+                  <tr key={p.id} className="border-t border-slate-50">
+                    <td className="px-3 py-2 font-semibold">{p.tahunPembelian}{p.tanggalPembelian ? <span className="text-slate-400 font-normal"> · {formatTanggal(p.tanggalPembelian)}</span> : <span className="text-slate-400 font-normal italic"> · tanggal tidak diketahui</span>}</td>
+                    <td className="px-3 py-2"><div className="font-bold text-slate-800">{p.namaBhp}</div><div className="text-[10px] text-slate-400">{p.bhpId} · {p.id}</div></td>
+                    <td className="px-3 py-2 font-bold text-emerald-600">+{p.jumlah} {p.satuan}</td>
+                    <td className="px-3 py-2">{p.sumberDana || '-'}</td>
+                    <td className="px-3 py-2">{p.hargaSatuan ? `Rp ${p.hargaSatuan.toLocaleString('id-ID')}` : '-'}</td>
+                    <td className="px-3 py-2">{p.keterangan || '-'}</td>
+                    <td className="px-3 py-2">{p.petugas || '-'}</td>
+                    <td className="px-3 py-2 text-right">
+                      {userRole === 'admin' && onDeletePenambahanBhp && (
+                        <button
+                          onClick={() => {
+                            const stokNow = bhp.find(b => b.id === p.bhpId)?.stokSekarang ?? 0;
+                            const kurang = stokNow < p.jumlah ? `\n\nPerhatian: stok sekarang hanya ${stokNow} ${p.satuan}, jadi stok akan menjadi 0.` : '';
+                            if (confirm(`Hapus catatan tambah stok ${p.namaBhp} (+${p.jumlah} ${p.satuan})?\nStok barang akan dikurangi kembali ${p.jumlah} ${p.satuan}.${kurang}`)) onDeletePenambahanBhp(p.id);
+                          }}
+                          className="p-1.5 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                          title="Hapus catatan tambah stok"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {tambahStokItem && onSavePenambahanBhp && (
+        <BhpTambahStokModal
+          item={tambahStokItem}
+          existingIds={penambahanBhp.map(p => p.id)}
+          onClose={() => setTambahStokItem(null)}
+          onSave={onSavePenambahanBhp}
+        />
+      )}
+
+      {showLaporanSemester && (
+        <BhpLaporanSemester
+          bhp={bhp}
+          pengambilanBhp={pengambilanBhp}
+          penambahanBhp={penambahanBhp}
+          pengaturan={pengaturan}
+          onClose={() => setShowLaporanSemester(false)}
+        />
       )}
 
       {/* Sub-Tab 2: LOG PENGAMBILAN GURU / STAF */}
@@ -1618,7 +1775,7 @@ export default function BhpTab({
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Stok Awal Semester *</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Jumlah Dibeli (Stok Awal) *</label>
                   <input
                     type="number"
                     required
@@ -1642,6 +1799,47 @@ export default function BhpTab({
                     className="w-full px-3.5 py-2 border border-rose-200 bg-rose-50/20 rounded-xl text-xs font-medium focus:outline-none focus:border-rose-500"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tahun Pembelian *</label>
+                  <select
+                    required
+                    value={bhpForm.tahunPembelian}
+                    onChange={(e) => {
+                      const y = Number(e.target.value);
+                      // Data baru: kode BHP ikut tahun pembelian
+                      setBhpForm(prev => ({ ...prev, tahunPembelian: y, id: editingBhp ? prev.id : prev.id.replace(/^BHP-\d{4}-/, `BHP-${y}-`) }));
+                    }}
+                    className="w-full px-3.5 py-2 border border-slate-200 bg-white rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-500 cursor-pointer"
+                  >
+                    {tahunPilihan.map((y) => (
+                      <option key={y} value={y}>{y}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tanggal Beli (opsional)</label>
+                  <input
+                    type="date"
+                    value={bhpForm.tanggalPembelian}
+                    onChange={(e) => setBhpForm({ ...bhpForm, tanggalPembelian: e.target.value })}
+                    className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+              <p className="text-[10px] text-slate-400 -mt-2">Laporan mengikuti tahun pembelian. Tanggal boleh kosong kalau tidak ada bukti.</p>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Sumber Dana (opsional)</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: BOSP Reguler, Komite"
+                  value={bhpForm.sumberDana}
+                  onChange={(e) => setBhpForm({ ...bhpForm, sumberDana: e.target.value })}
+                  className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:border-indigo-500"
+                />
               </div>
 
               <div className="space-y-1">

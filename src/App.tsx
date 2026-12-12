@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Aset, Peminjaman, LogPemusnahan, LogPemeliharaan, OpnameEntry, OpnameMasterItem, PengaturanSekolah, DEFAULT_PENGATURAN, BarangHabisPakai, PengambilanBHP, AuditLog, AUTHORIZED_USERS, MasterRuang, KeluhanSarpras } from './types';
+import { Aset, Peminjaman, LogPemusnahan, LogPemeliharaan, OpnameEntry, OpnameMasterItem, PengaturanSekolah, DEFAULT_PENGATURAN, BarangHabisPakai, PengambilanBHP, PenambahanBHP, AuditLog, AUTHORIZED_USERS, MasterRuang, KeluhanSarpras } from './types';
 import { SCHOOL_LOGO_BASE64 } from './assets/logoBase64';
 import { api } from './api';
 import DashboardTab from './components/DashboardTab';
@@ -76,6 +76,7 @@ export default function App() {
   const [pengaturan, setPengaturan] = useState<PengaturanSekolah>(DEFAULT_PENGATURAN);
   const [bhp, setBhp] = useState<BarangHabisPakai[]>([]);
   const [pengambilanBhp, setPengambilanBhp] = useState<PengambilanBHP[]>([]);
+  const [penambahanBhp, setPenambahanBhp] = useState<PenambahanBHP[]>([]);
   const [keluhan, setKeluhan] = useState<KeluhanSarpras[]>([]);
   const [masterRuangs, setMasterRuangs] = useState<MasterRuang[]>(() => api.getMasterRuangs());
   
@@ -180,6 +181,7 @@ export default function App() {
     setPengaturan(result.pengaturan);
     setBhp(result.bhp);
     setPengambilanBhp(result.pengambilanBhp);
+    setPenambahanBhp(result.penambahanBhp);
     setKeluhan(result.keluhan || []);
     setMasterRuangs(api.getMasterRuangs());
     setAuditLogs(api.getAuditLogs());
@@ -574,6 +576,36 @@ export default function App() {
     loadAllData(false);
   };
 
+  const handleSavePenambahanBhp = async (penambahan: PenambahanBHP) => {
+    const data = { ...penambahan, petugas: penambahan.petugas || activeOperator };
+    const updated = await api.savePenambahanBHP(data);
+    setPenambahanBhp(updated);
+    const newLogs = await api.recordAuditLog(
+      activeOperator,
+      'TAMBAH_STOK_BHP',
+      `${data.namaBhp} (${data.bhpId})`,
+      `Tambah stok ${data.jumlah} ${data.satuan}, tahun ${data.tahunPembelian}${data.tanggalPembelian ? `, tanggal ${data.tanggalPembelian}` : ''}${data.sumberDana ? `, dana ${data.sumberDana}` : ''}`
+    );
+    setAuditLogs(newLogs);
+    applyData(api.getSnapshot());
+    alertSaveResult('Tambah Stok BHP', updated.synced);
+  };
+
+  const handleDeletePenambahanBhp = async (id: string) => {
+    const target = penambahanBhp.find(p => p.id === id);
+    const updated = await api.deletePenambahanBHP(id);
+    setPenambahanBhp(updated);
+    const newLogs = await api.recordAuditLog(
+      activeOperator,
+      'HAPUS_TAMBAH_STOK_BHP',
+      `${target?.namaBhp || id} (${target?.bhpId || '-'})`,
+      `Menghapus catatan tambah stok ${target ? `${target.jumlah} ${target.satuan}` : id}; stok dikurangi kembali`
+    );
+    setAuditLogs(newLogs);
+    applyData(api.getSnapshot());
+    alertSaveResult('Penghapusan Tambah Stok', updated.synced);
+  };
+
   const handleSaveMasterRuang = async (ruang: MasterRuang) => {
     const updated = await api.saveMasterRuang(ruang, activeOperator);
     setMasterRuangs(updated);
@@ -715,6 +747,9 @@ export default function App() {
             onSaveBhp={handleSaveBhp}
             onDeleteBhp={handleDeleteBhp}
             onSavePengambilanBhp={handleSavePengambilanBhp}
+            penambahanBhp={penambahanBhp}
+            onSavePenambahanBhp={handleSavePenambahanBhp}
+            onDeletePenambahanBhp={handleDeletePenambahanBhp}
             onMoveBhpToAset={handleMoveBhpToAset}
             masterRuangs={masterRuangs}
             onQuickAddRuang={handleQuickAddRuang}

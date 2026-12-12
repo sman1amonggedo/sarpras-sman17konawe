@@ -1,4 +1,4 @@
-import { Aset, Peminjaman, LogPemusnahan, LogPemeliharaan, OpnameEntry, OpnameMasterItem, PengaturanSekolah, DEFAULT_PENGATURAN, BarangHabisPakai, PengambilanBHP, AuditLog, MasterRuang, DEFAULT_MASTER_RUANGS, KeluhanSarpras } from './types';
+import { Aset, Peminjaman, LogPemusnahan, LogPemeliharaan, OpnameEntry, OpnameMasterItem, PengaturanSekolah, DEFAULT_PENGATURAN, BarangHabisPakai, PengambilanBHP, PenambahanBHP, AuditLog, MasterRuang, DEFAULT_MASTER_RUANGS, KeluhanSarpras } from './types';
 import {
   isFirebaseClientConfigured,
   testFirebaseClientConnection,
@@ -111,6 +111,7 @@ export interface AllData {
   pengaturan: PengaturanSekolah;
   bhp: BarangHabisPakai[];
   pengambilanBhp: PengambilanBHP[];
+  penambahanBhp: PenambahanBHP[];
   keluhan: KeluhanSarpras[];
 }
 
@@ -128,6 +129,7 @@ export const api = {
       pengaturan: buildPengaturan(),
       bhp: store.getList<BarangHabisPakai>('bhp'),
       pengambilanBhp: store.getList<PengambilanBHP>('pengambilanBhp'),
+      penambahanBhp: store.getList<PenambahanBHP>('penambahanBhp'),
       keluhan: store.getList<KeluhanSarpras>('keluhan')
     };
   },
@@ -281,6 +283,48 @@ export const api = {
     return result;
   },
 
+  // Tambah stok (pembelian ulang) BHP: stok bertambah sejumlah yang dibeli. Edit: sesuaikan selisihnya.
+  async savePenambahanBHP(penambahan: PenambahanBHP): Promise<SyncedArray<PenambahanBHP>> {
+    const old = store.getList<PenambahanBHP>('penambahanBhp').find(x => x.id === penambahan.id);
+    const diff = old ? penambahan.jumlah - old.jumlah : penambahan.jumlah;
+    let bhpWrite: Promise<boolean> = Promise.resolve(true);
+    if (diff !== 0) {
+      const target = store.getList<BarangHabisPakai>('bhp').find(x => x.id === penambahan.bhpId);
+      if (target) {
+        // Barang lama (batas minimum 0) yang dibeli lagi kembali memakai peringatan stok.
+        const updatedBhp = {
+          ...target,
+          stokSekarang: Math.max(0, target.stokSekarang + diff),
+          stokMinimum: target.stokMinimum === 0 ? 1 : target.stokMinimum,
+          updatedAt: new Date().toISOString()
+        };
+        store.upsertLocal('bhp', updatedBhp);
+        bhpWrite = store.writeDoc(COLLECTIONS.bhp, updatedBhp.id, updatedBhp, bhpLabel(updatedBhp));
+      }
+    }
+    const [, result] = await Promise.all([
+      bhpWrite,
+      saveItem('penambahanBhp', penambahan, `Tambah stok BHP: ${penambahan.namaBhp || penambahan.bhpId} (+${penambahan.jumlah} ${penambahan.satuan || ''})`)
+    ]);
+    return result;
+  },
+
+  // Hapus catatan tambah stok: stok barang dikurangi kembali sejumlah catatan itu.
+  async deletePenambahanBHP(id: string): Promise<SyncedArray<PenambahanBHP>> {
+    const old = store.getList<PenambahanBHP>('penambahanBhp').find(x => x.id === id);
+    let bhpWrite: Promise<boolean> = Promise.resolve(true);
+    if (old) {
+      const target = store.getList<BarangHabisPakai>('bhp').find(x => x.id === old.bhpId);
+      if (target) {
+        const updatedBhp = { ...target, stokSekarang: Math.max(0, target.stokSekarang - old.jumlah), updatedAt: new Date().toISOString() };
+        store.upsertLocal('bhp', updatedBhp);
+        bhpWrite = store.writeDoc(COLLECTIONS.bhp, updatedBhp.id, updatedBhp, bhpLabel(updatedBhp));
+      }
+    }
+    const [, result] = await Promise.all([bhpWrite, deleteItem<PenambahanBHP>('penambahanBhp', id, `Hapus tambah stok BHP: ${id}`)]);
+    return result;
+  },
+
   getMasterRuangs(): MasterRuang[] {
     const fromServer = store.getMasterRuangsDoc();
     if (fromServer && fromServer.length > 0) return [...fromServer];
@@ -364,7 +408,7 @@ export const api = {
   async syncAllLocalToCloud(
     onProgress?: (done: number, total: number, label: string) => void
   ): Promise<{ success: boolean; message: string; syncedCount: number }> {
-    const groups: CollKey[] = ['asets', 'peminjamans', 'pemusnahans', 'pemeliharaans', 'bhp', 'pengambilanBhp', 'keluhan'];
+    const groups: CollKey[] = ['asets', 'peminjamans', 'pemusnahans', 'pemeliharaans', 'bhp', 'pengambilanBhp', 'penambahanBhp', 'keluhan'];
     const jobs: { coll: string; id: string; data: any; label: string }[] = [];
     for (const key of groups) {
       for (const item of store.getList<any>(key)) {
@@ -415,6 +459,7 @@ export const api = {
       opnameEntries: snapshot.opnameEntries,
       bhp: snapshot.bhp,
       pengambilanBhp: snapshot.pengambilanBhp,
+      penambahanBhp: snapshot.penambahanBhp,
       pengaturan: snapshot.pengaturan,
       masterRuangs: this.getMasterRuangs(),
       auditLogs: this.getAuditLogs()
@@ -438,6 +483,7 @@ export const api = {
         ['opnameEntries', data.opnameEntries],
         ['bhp', data.bhp],
         ['pengambilanBhp', data.pengambilanBhp],
+        ['penambahanBhp', data.penambahanBhp],
         ['auditLogs', data.auditLogs]
       ];
       const writes: Promise<boolean>[] = [];

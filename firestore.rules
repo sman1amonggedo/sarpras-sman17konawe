@@ -9,7 +9,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function dataOperasional() {
       return ['asets', 'peminjamans', 'pemusnahans', 'pemeliharaans', 'opname_2026',
-              'opname_master_2026', 'bhp', 'pengambilan_bhp', 'keluhan', 'pengaturan'];
+              'opname_master_2026', 'bhp', 'pengambilan_bhp', 'penambahan_bhp', 'keluhan', 'pengaturan'];
     }
 
     match /{coll}/{docId} {

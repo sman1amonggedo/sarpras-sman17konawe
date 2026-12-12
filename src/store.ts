@@ -27,6 +27,7 @@ export const COLLECTIONS = {
   opnameMasterList: 'opname_master_2026',
   bhp: 'bhp',
   pengambilanBhp: 'pengambilan_bhp',
+  penambahanBhp: 'penambahan_bhp',
   keluhan: 'keluhan',
   auditLogs: 'audit_logs'
 } as const;
@@ -46,6 +47,7 @@ const LEGACY_KEYS: Record<CollKey, string> = {
   opnameMasterList: 'esarpras_opname_master_2026',
   bhp: 'esarpras_bhp',
   pengambilanBhp: 'esarpras_pengambilan_bhp',
+  penambahanBhp: 'esarpras_penambahan_bhp', // tidak pernah ada di localStorage; hanya pelengkap
   keluhan: 'esarpras_keluhan',
   auditLogs: 'esarpras_audit_logs'
 };

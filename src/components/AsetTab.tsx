@@ -420,9 +420,14 @@ export default function AsetTab({
     'Anggaran Internal Sekolah (APBS)'
   ];
 
-  // Year options: current year back to 1980
+  // Pilihan tahun: 5 tahun ke depan (barang yang dibeli lebih awal tapi dilaporkan tahun depan)
+  // sampai 1980, ditambah tahun lain yang sudah terpakai di data.
   const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: currentYear - 1980 + 1 }, (_, i) => currentYear - i);
+  const TAHUN_KE_DEPAN = 5;
+  const maxTahunData = asets.reduce((m, a) => (a.tahunPerolehan && a.tahunPerolehan > m ? a.tahunPerolehan : m), 0);
+  const tahunTertinggi = Math.max(currentYear + TAHUN_KE_DEPAN, maxTahunData);
+  const years = Array.from({ length: tahunTertinggi - 1980 + 1 }, (_, i) => tahunTertinggi - i);
+  const labelTahun = (yr: number) => (yr > currentYear ? '(Tahun Depan)' : yr === currentYear ? '(Baru)' : '(Lama)');
 
   // Helper generator otomatis nomor aset, kode BMD, register, dokumen gedung, dll.
   const generateSmartAsetDefaults = (
@@ -660,8 +665,8 @@ export default function AsetTab({
     }
 
     const rawTahun = Number(aset.tahunPerolehan);
-    if (aset.tahunPerolehan !== 0 && (aset.tahunPerolehan === undefined || aset.tahunPerolehan === null || isNaN(rawTahun) || (rawTahun !== 0 && (rawTahun < 1900 || rawTahun > currentYear + 1)))) {
-      errors.tahunPerolehan = `Tahun perolehan fisik tidak valid (harus antara 1900 - ${currentYear} atau pilih '-' jika tidak diketahui).`;
+    if (aset.tahunPerolehan !== 0 && (aset.tahunPerolehan === undefined || aset.tahunPerolehan === null || isNaN(rawTahun) || (rawTahun !== 0 && (rawTahun < 1900 || rawTahun > currentYear + 5)))) {
+      errors.tahunPerolehan = `Tahun perolehan fisik tidak valid (harus antara 1900 - ${currentYear + 5} atau pilih '-' jika tidak diketahui).`;
     }
 
     const rawHarga = Number(aset.hargaPerolehan);
@@ -1334,11 +1339,13 @@ export default function AsetTab({
                     <div className="flex items-center gap-1.5 text-[11px] text-slate-600">
                       <Calendar size={12} className="text-slate-400 shrink-0" />
                       <span>Thn Perolehan: <span className={`font-bold px-1.5 py-0.5 rounded text-[10px] ${
-                        aset.tahunPerolehan < currentYear
+                        aset.tahunPerolehan > currentYear
+                          ? 'bg-sky-50 text-sky-800 border border-sky-200'
+                          : aset.tahunPerolehan < currentYear
                           ? 'bg-amber-50 text-amber-800 border border-amber-200'
                           : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                       }`}>
-                        {aset.tahunPerolehan} {aset.tahunPerolehan < currentYear ? '(Lama)' : '(Baru 2026)'}
+                        {aset.tahunPerolehan} {aset.tahunPerolehan ? labelTahun(aset.tahunPerolehan) : ''}
                       </span></span>
                     </div>
                     {aset.catatan && (
@@ -2989,6 +2996,10 @@ export default function AsetTab({
                           <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300">
                             Perolehan Lama ({currentAset.tahunPerolehan})
                           </span>
+                        ) : currentAset.tahunPerolehan && currentAset.tahunPerolehan > currentYear ? (
+                          <span className="text-[10px] font-bold text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded border border-sky-300">
+                            Masuk laporan {currentAset.tahunPerolehan}
+                          </span>
                         ) : null}
                       </label>
                       <select
@@ -3002,7 +3013,7 @@ export default function AsetTab({
                         <option value={0}>— Tidak Ditulis / Kosong (-)</option>
                         {years.map(yr => (
                           <option key={yr} value={yr}>
-                            Tahun {yr} {yr === currentYear ? '— (Barang Baru 2026)' : '— (Barang Lama)'}
+                            Tahun {yr} — {yr > currentYear ? 'Dilaporkan Tahun Depan' : yr === currentYear ? `Barang Baru ${currentYear}` : 'Barang Lama'}
                           </option>
                         ))}
                       </select>

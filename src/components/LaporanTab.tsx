@@ -2414,6 +2414,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
                       <option value="PEMELIHARAAN_ASET">Pemeliharaan Aset</option>
                       <option value="TAMBAH_BHP">Tambah BHP</option>
                       <option value="AMBIL_BHP">Pengambilan BHP</option>
+                      <option value="TAMBAH_STOK_BHP">Tambah Stok BHP</option>
                       <option value="UBAH_PENGATURAN">Ubah Pengaturan</option>
                     </select>
                   </div>
