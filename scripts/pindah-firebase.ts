@@ -13,12 +13,15 @@
 //          (supaya data yang sudah diisi di project baru tidak tertimpa versi lama)
 //
 // Aman dijalankan ulang: dokumen ditulis dengan id yang sama (menimpa isi yang sama).
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { initializeApp } from 'firebase/app';
 import {
-  getFirestore, collection, getDocsFromServer, doc, writeBatch, getCountFromServer, Firestore, terminate
+  getFirestore, collection, getDocsFromServer, doc, writeBatch, getCountFromServer, Firestore, terminate,
+  query, orderBy, limit, startAfter, documentId, QueryDocumentSnapshot, DocumentData
 } from 'firebase/firestore';
 import { PHOTO_COLLECTION, externalizePhotos } from '../src/fotoRefs';
+
+const PAGE = 25;
 
 const COLLECTIONS = [
   'pengaturan', 'asets', 'peminjamans', 'pemusnahans', 'pemeliharaans', 'opname_2026',
@@ -113,39 +116,66 @@ async function main() {
     // Baca langsung dari server: getDocs() biasa diam-diam mengembalikan hasil kosong dari cache
     // saat server menolak (mis. kuota habis) - itu yang membuat data opname tidak ikut tersalin.
     const serverCount = (await getCountFromServer(collection(oldDb, name))).data().count;
-    const snap = await getDocsFromServer(collection(oldDb, name));
-    if (snap.size !== serverCount) {
-      throw new Error(`${name}: terbaca ${snap.size} dari ${serverCount} dokumen di server lama - dihentikan.`);
-    }
     expected[name] = serverCount;
     // Mode tanpa-timpa: dokumen di project baru dipertahankan HANYA kalau lebih baru (updatedAt)
     // daripada versi di project lama. Salinan lama dari localStorage perangkat (kadang fotonya
     // sudah "disederhanakan") tetap ditimpa dengan versi lengkap dari server lama.
     const existing = new Map<string, string>();
     if (noOverwrite) (await getDocsFromServer(collection(newDb, name))).forEach(d => existing.set(d.id, String(d.data().updatedAt || '')));
-    for (const d of snap.docs) {
-      if (existing.has(d.id)) {
-        const newer = existing.get(d.id)!;
-        const older = String(d.data().updatedAt || '');
-        if (newer && newer > older) { skipped++; continue; }
+    // Kemajuan disimpan di file, supaya kalau komputer mati/terputus, menjalankan ulang
+    // melanjutkan dari dokumen terakhir yang sudah tersimpan (tidak mengulang dari awal).
+    const progressFile = `.salin-${name}.progress.json`;
+    const done = new Set<string>(existsSync(progressFile) ? JSON.parse(readFileSync(progressFile, 'utf8')) : []);
+    if (done.size) console.log(`  melanjutkan: ${done.size} dokumen sudah tersalin sebelumnya`);
+    // Dibaca per halaman kecil dan langsung ditulis: koleksi besar (opname, ratusan MB foto)
+    // ditolak server ("RESOURCE_EXHAUSTED") bila diambil sekaligus.
+    let read = 0;
+    let last: QueryDocumentSnapshot<DocumentData> | null = null;
+    for (;;) {
+      const q = last
+        ? query(collection(oldDb, name), orderBy(documentId()), startAfter(last), limit(PAGE))
+        : query(collection(oldDb, name), orderBy(documentId()), limit(PAGE));
+      let page;
+      for (let attempt = 1; ; attempt++) {
+        try { page = await getDocsFromServer(q); break; }
+        catch (e) { if (attempt >= 5) throw e; await new Promise(r => setTimeout(r, 5000 * attempt)); }
       }
-      let data = d.data();
-      bytesBefore += JSON.stringify(data).length;
-      if (PHOTO_COLLS.has(name)) {
-        const photos: [string, string][] = [];
-        data = externalizePhotos(data, (id, photo) => {
-          if (photosWritten.has(id)) return;
-          photosWritten.add(id);
-          photoBytes += photo.length;
-          photos.push([id, photo]);
-        });
-        // foto ditulis lebih dulu daripada dokumen utamanya
-        for (const [id, photo] of photos) {
-          await writer.set([PHOTO_COLLECTION, id], { data: photo, createdAt: new Date().toISOString() });
+      read += page.size;
+      for (const d of page.docs) {
+        if (done.has(d.id)) continue;
+        if (existing.has(d.id)) {
+          const newer = existing.get(d.id)!;
+          const older = String(d.data().updatedAt || '');
+          if (newer && newer > older) { skipped++; done.add(d.id); continue; }
         }
+        let data = d.data();
+        bytesBefore += JSON.stringify(data).length;
+        if (PHOTO_COLLS.has(name)) {
+          const photos: [string, string][] = [];
+          data = externalizePhotos(data, (id, photo) => {
+            if (photosWritten.has(id)) return;
+            photosWritten.add(id);
+            photoBytes += photo.length;
+            photos.push([id, photo]);
+          });
+          // foto ditulis lebih dulu daripada dokumen utamanya
+          for (const [id, photo] of photos) {
+            await writer.set([PHOTO_COLLECTION, id], { data: photo, createdAt: new Date().toISOString() });
+          }
+        }
+        bytesAfter += JSON.stringify(data).length;
+        await writer.set([name, d.id], data);
+        done.add(d.id);
       }
-      bytesAfter += JSON.stringify(data).length;
-      await writer.set([name, d.id], data);
+      await writer.flush();
+      writeFileSync(progressFile, JSON.stringify([...done]));
+      console.log(`  ${name}: ${read}/${serverCount} diproses`);
+      if (page.size < PAGE) break;
+      last = page.docs[page.docs.length - 1];
+    }
+    const snap = { size: read };
+    if (snap.size !== serverCount) {
+      throw new Error(`${name}: terbaca ${snap.size} dari ${serverCount} dokumen di server lama - dihentikan.`);
     }
     await writer.flush();
     console.log(`✓ ${name}: ${snap.size} dokumen${existing.size ? ` (${existing.size} sudah ada di project baru)` : ''}`);

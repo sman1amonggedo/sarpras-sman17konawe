@@ -9,3 +9,4 @@ coverage/
 firebase-applet-config.json
 
 .vercel
+.salin-*.progress.json
