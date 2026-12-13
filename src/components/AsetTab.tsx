@@ -677,8 +677,10 @@ export default function AsetTab({
     }
 
     const rawHarga = Number(aset.hargaPerolehan);
-    if (aset.hargaPerolehan === undefined || aset.hargaPerolehan === null || isNaN(rawHarga) || rawHarga < 0) {
-      errors.hargaPerolehan = 'Harga perolehan satuan wajib diisi angka positif atau 0.';
+    // Harga tidak wajib (banyak barang lama tanpa data harga) - hanya ditolak kalau diisi angka negatif / bukan angka.
+    const hargaKosong = aset.hargaPerolehan === undefined || aset.hargaPerolehan === null || (aset.hargaPerolehan as any) === '';
+    if (!hargaKosong && (isNaN(rawHarga) || rawHarga < 0)) {
+      errors.hargaPerolehan = 'Harga perolehan harus angka 0 atau lebih (boleh dikosongkan).';
     }
 
     if (!aset.kondisi) {
@@ -3171,7 +3173,7 @@ export default function AsetTab({
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Harga Perolehan Satuan (Rp) <span className="text-rose-500">*</span>
+                        Harga Perolehan Satuan (Rp) <span className="text-slate-400 font-normal">(opsional)</span>
                       </label>
                       <input
                         type="number"
