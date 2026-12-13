@@ -152,3 +152,28 @@ export const formatTanggal = (t?: string) => {
   const d = new Date(`${t.slice(0, 10)}T00:00:00`);
   return isNaN(d.getTime()) ? t : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 };
+
+/** Kunci semester "2026-1" / "2026-2" dari tanggal YYYY-MM-DD. */
+export const kunciSemester = (tanggal: string): string => {
+  const y = tanggal.slice(0, 4);
+  const m = Number(tanggal.slice(5, 7));
+  return `${y}-${m >= 7 ? 2 : 1}`;
+};
+
+export const labelSemester = (kunci: string): string => {
+  const [y, s] = kunci.split('-');
+  return `Semester ${s} ${y} (${s === '1' ? 'Jan - Jun' : 'Jul - Des'})`;
+};
+
+/** Semester-semester pembelian sebuah BHP (pembelian awal + semua tambah stok). */
+export const semesterPembelian = (item: BarangHabisPakai, penambahan: PenambahanBHP[]): string[] => {
+  const keys = [kunciSemester(tanggalEfektifMasuk(tahunBhp(item), item.tanggalPembelian))];
+  for (const p of penambahan) {
+    if (p.bhpId === item.id) keys.push(kunciSemester(tanggalEfektifMasuk(p.tahunPembelian, p.tanggalPembelian)));
+  }
+  return keys;
+};
+
+/** Daftar pilihan semester (terbaru dulu) dari kunci-kunci yang ada di data. */
+export const urutSemester = (keys: string[]): string[] =>
+  Array.from(new Set(keys)).sort((a, b) => b.localeCompare(a));

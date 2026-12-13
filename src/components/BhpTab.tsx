@@ -40,7 +40,7 @@ import { SULTRA_LOGO_BASE64, SCHOOL_LOGO_BASE64 } from '../assets/logoBase64';
 import { localDate } from '../utils/localDate';
 import BhpTambahStokModal from './BhpTambahStokModal';
 import BhpLaporanSemester from './BhpLaporanSemester';
-import { tahunBhp, daftarTahunPilihan, formatTanggal } from '../utils/bhpLaporan';
+import { tahunBhp, daftarTahunPilihan, formatTanggal, kunciSemester, labelSemester, semesterPembelian, urutSemester, tanggalEfektifMasuk } from '../utils/bhpLaporan';
 
 const compressImage = (file: File, maxWidth: number = 800, maxHeight: number = 800, quality: number = 0.7): Promise<string> => {
   return new Promise((resolve) => {
@@ -140,6 +140,12 @@ export default function BhpTab({
   const [tahunFilter, setTahunFilter] = useState<string>('Semua');
   const tahunPilihan = daftarTahunPilihan(bhp.map(tahunBhp));
   const tahunDipakai = Array.from(new Set(bhp.map(tahunBhp))).sort((a, b) => b - a);
+  // Filter semester: daftar stok (semester pembelian), log penambahan (semester beli)
+  const [semesterFilter, setSemesterFilter] = useState<string>('Semua');
+  const [semesterTambahFilter, setSemesterTambahFilter] = useState<string>('Semua');
+  const semesterStokOpsi = urutSemester(bhp.flatMap(b => semesterPembelian(b, penambahanBhp)));
+  const semesterTambah = (p: PenambahanBHP) => kunciSemester(tanggalEfektifMasuk(p.tahunPembelian, p.tanggalPembelian));
+  const semesterTambahOpsi = urutSemester(penambahanBhp.map(semesterTambah));
 
   // State untuk Fitur "Pindahkan ke Aset Tetap" (koreksi salah kategori input)
   const [selectedBhpForMove, setSelectedBhpForMove] = useState<BarangHabisPakai | null>(null);
@@ -292,6 +298,7 @@ export default function BhpTab({
                           (item.id || '').toLowerCase().includes(qBhp);
     const matchesCategory = categoryFilter === 'Semua' || item.kategori === categoryFilter;
     const matchesTahun = tahunFilter === 'Semua' || String(tahunBhp(item)) === tahunFilter;
+    const matchesSemester = semesterFilter === 'Semua' || semesterPembelian(item, penambahanBhp).includes(semesterFilter);
     
     let matchesStatus = true;
     const ratio = item.stokAwal > 0 ? (item.stokSekarang / item.stokAwal) : 0;
@@ -309,8 +316,18 @@ export default function BhpTab({
       matchesStatus = item.stokSekarang === 0;
     }
 
-    return matchesSearch && matchesCategory && matchesStatus && matchesTahun;
+    return matchesSearch && matchesCategory && matchesStatus && matchesTahun && matchesSemester;
   });
+
+  // Bulan, "Semester 1" (Jan-Jun), "Semester 2" (Jul-Des) atau "Semua"
+  const cocokBulanAtauSemester = (d: Date, monthName: string) =>
+    selectedMonth === 'Semua' ||
+    (selectedMonth === 'Semester 1' && d.getMonth() < 6) ||
+    (selectedMonth === 'Semester 2' && d.getMonth() >= 6) ||
+    monthName === selectedMonth;
+  const labelPeriodeLog = selectedMonth === 'Semua' ? `Tahun ${selectedYear}`
+    : selectedMonth.startsWith('Semester') ? `${selectedMonth} (${selectedMonth.endsWith('1') ? 'Januari - Juni' : 'Juli - Desember'}) ${selectedYear}`
+    : `Bulan ${selectedMonth} ${selectedYear}`;
 
   // Filtered Logs
   const filteredLogs = pengambilanBhp.filter(log => {
@@ -324,7 +341,7 @@ export default function BhpTab({
     const logMonthName = monthsList[logDate.getMonth()];
     const logYear = logDate.getFullYear().toString();
     
-    const matchesMonth = selectedMonth === 'Semua' || logMonthName === selectedMonth;
+    const matchesMonth = cocokBulanAtauSemester(logDate, logMonthName);
     const matchesYear = logYear === selectedYear;
 
     return matchesSearch && matchesMonth && matchesYear;
@@ -959,8 +976,8 @@ export default function BhpTab({
     // 2. Report Title
     doc.setFont('times', 'bold');
     doc.setFontSize(12);
-    doc.text(`LAPORAN BULANAN PENGGUNAAN BARANG HABIS PAKAI (BHP)`, 105, 48, { align: 'center' });
-    doc.text(`Periode Bulan: ${selectedMonth} ${selectedYear}`, 105, 54, { align: 'center' });
+    doc.text(`LAPORAN PENGGUNAAN BARANG HABIS PAKAI (BHP)`, 105, 48, { align: 'center' });
+    doc.text(`Periode: ${labelPeriodeLog}`, 105, 54, { align: 'center' });
 
     doc.setFont('times', 'italic');
     doc.setFontSize(8.5);
@@ -968,13 +985,14 @@ export default function BhpTab({
 
     // 3. Stock Summary Table
     // We list all BHP items, and count how many were taken this month
-    const summaryRows = bhp.map((item, idx) => {
+    // Stok lama (sebelum 2026, stok 0) tidak ikut, kecuali ada pengambilan pada periode ini
+    const summaryRows = bhp.filter(item => !(item.stokMinimum === 0 && item.stokSekarang === 0) || pengambilanBhp.some(l => l.bhpId === item.id && l.tanggalAmbil && cocokBulanAtauSemester(new Date(l.tanggalAmbil), monthsList[new Date(l.tanggalAmbil).getMonth()]) && String(new Date(l.tanggalAmbil).getFullYear()) === selectedYear)).map((item, idx) => {
       const takenInMonth = pengambilanBhp
         .filter(log => {
           const logDate = new Date(log.tanggalAmbil);
           const logMonthName = monthsList[logDate.getMonth()];
           const logYear = logDate.getFullYear().toString();
-          return log.bhpId === item.id && logMonthName === selectedMonth && logYear === selectedYear;
+          return log.bhpId === item.id && cocokBulanAtauSemester(logDate, logMonthName) && logYear === selectedYear;
         })
         .reduce((sum, curr) => sum + curr.jumlahDiambil, 0);
 
@@ -1071,7 +1089,7 @@ export default function BhpTab({
     doc.setFont('times', 'normal');
     doc.text(`NIP. ${pengaturan.nipPetugasSarpras || '-'}`, 130, signY + 5);
 
-    doc.save(`LAPORAN_BULANAN_BHP_${selectedMonth.toUpperCase()}_${selectedYear}.pdf`);
+    doc.save(`LAPORAN_PENGAMBILAN_BHP_${selectedMonth.toUpperCase().replace(/\s+/g, '_')}_${selectedYear}.pdf`);
   };
 
   return (
@@ -1207,6 +1225,23 @@ export default function BhpTab({
                   <option value="Semua">Semua Tahun</option>
                   {tahunDipakai.map((y) => (
                     <option key={y} value={String(y)}>{y}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Semester Pembelian Filter */}
+              <div className="flex items-center gap-2 bg-white px-3 py-1.5 border border-slate-100 rounded-xl">
+                <Calendar size={14} className="text-slate-400" />
+                <span className="text-[10px] text-slate-400 font-bold uppercase">Semester Beli:</span>
+                <select
+                  value={semesterFilter}
+                  onChange={(e) => setSemesterFilter(e.target.value)}
+                  className="bg-transparent border-none text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
+                  title="Barang yang dibeli (pembelian awal atau tambah stok) pada semester ini. Tanpa tanggal = Semester 1 tahun pembelian."
+                >
+                  <option value="Semua">Semua Semester</option>
+                  {semesterStokOpsi.map((k) => (
+                    <option key={k} value={k}>{labelSemester(k)}</option>
                   ))}
                 </select>
               </div>
@@ -1424,6 +1459,21 @@ export default function BhpTab({
 
       {/* Sub-Tab 3: LOG PENAMBAHAN STOK (PEMBELIAN ULANG) */}
       {activeSubTab === 'tambah' && (
+        <div className="space-y-3">
+        <div className="flex items-center gap-2 bg-white px-3 py-1.5 border border-slate-100 rounded-xl w-fit">
+          <Calendar size={14} className="text-slate-400" />
+          <span className="text-[10px] text-slate-400 font-bold uppercase">Semester Beli:</span>
+          <select
+            value={semesterTambahFilter}
+            onChange={(e) => setSemesterTambahFilter(e.target.value)}
+            className="bg-transparent border-none text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
+          >
+            <option value="Semua">Semua Semester</option>
+            {semesterTambahOpsi.map((k) => (
+              <option key={k} value={k}>{labelSemester(k)}</option>
+            ))}
+          </select>
+        </div>
         <div className="bg-white rounded-2xl border border-slate-100 overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 text-slate-500">
@@ -1437,7 +1487,10 @@ export default function BhpTab({
               {penambahanBhp.length === 0 && (
                 <tr><td colSpan={8} className="px-3 py-10 text-center text-slate-400">Belum ada catatan tambah stok. Gunakan tombol "Tambah Stok" pada kartu barang.</td></tr>
               )}
-              {[...penambahanBhp]
+              {penambahanBhp.length > 0 && semesterTambahFilter !== 'Semua' && !penambahanBhp.some(p => semesterTambah(p) === semesterTambahFilter) && (
+                <tr><td colSpan={8} className="px-3 py-10 text-center text-slate-400">Tidak ada catatan tambah stok pada semester ini.</td></tr>
+              )}
+              {penambahanBhp.filter(p => semesterTambahFilter === 'Semua' || semesterTambah(p) === semesterTambahFilter)
                 .sort((a, b) => (b.tanggalPembelian || `${b.tahunPembelian}`).localeCompare(a.tanggalPembelian || `${a.tahunPembelian}`) || (b.createdAt || '').localeCompare(a.createdAt || ''))
                 .map(p => (
                   <tr key={p.id} className="border-t border-slate-50">
@@ -1467,6 +1520,7 @@ export default function BhpTab({
                 ))}
             </tbody>
           </table>
+        </div>
         </div>
       )}
 
@@ -1509,6 +1563,8 @@ export default function BhpTab({
                 className="bg-slate-50 hover:bg-slate-100 border border-slate-100 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
               >
                 <option value="Semua">Semua Bulan</option>
+                <option value="Semester 1">Semester 1 (Jan - Jun)</option>
+                <option value="Semester 2">Semester 2 (Jul - Des)</option>
                 {monthsList.map((m) => (
                   <option key={m} value={m}>{m}</option>
                 ))}
@@ -1519,9 +1575,9 @@ export default function BhpTab({
                 onChange={(e) => setSelectedYear(e.target.value)}
                 className="bg-slate-50 hover:bg-slate-100 border border-slate-100 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
               >
-                <option value="2025">2025</option>
-                <option value="2026">2026</option>
-                <option value="2027">2027</option>
+                {daftarTahunPilihan(pengambilanBhp.map(l => Number(String(l.tanggalAmbil).slice(0, 4))).filter(Boolean)).map((y) => (
+                  <option key={y} value={String(y)}>{y}</option>
+                ))}
               </select>
             </div>
 
@@ -1529,10 +1585,10 @@ export default function BhpTab({
             <button
               onClick={exportMonthlyBhpPDF}
               className="py-2 px-4 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition shadow-sm hover:scale-102 active:scale-98 flex items-center justify-center gap-2 cursor-pointer shrink-0"
-              title="Ekspor Laporan Bulanan BHP (PDF)"
+              title="Cetak laporan pengambilan BHP sesuai periode yang dipilih (bulan / semester)"
             >
               <Download size={14} />
-              Cetak Laporan Bulanan (PDF)
+              Cetak Laporan Pengambilan (PDF)
             </button>
 
           </div>
