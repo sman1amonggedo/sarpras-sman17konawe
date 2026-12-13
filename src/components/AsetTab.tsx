@@ -157,6 +157,7 @@ interface AsetTabProps {
   onSaveMultipleAsets?: (asets: Aset[]) => Promise<void>;
   onDeleteAset: (id: string) => Promise<void>;
   onSplitAset?: (oldId: string, newAsets: Aset[]) => Promise<void>;
+  onSetRuangGedung?: (gedungId: string, gedungNama: string, ruangIds: string[]) => Promise<void>;
   onLogPemusnahan: (log: LogPemusnahan) => Promise<void>;
   onLogPemeliharaan?: (log: LogPemeliharaan) => Promise<void>;
   onOpenScanner: (actionType: 'search' | 'aset_form', callback?: (code: string) => void) => void;
@@ -177,6 +178,7 @@ export default function AsetTab({
   onSaveMultipleAsets,
   onDeleteAset,
   onSplitAset,
+  onSetRuangGedung,
   onLogPemusnahan,
   onLogPemeliharaan,
   onOpenScanner,
@@ -196,6 +198,9 @@ export default function AsetTab({
   
   // Current editing aset
   const [currentAset, setCurrentAset] = useState<Partial<Aset> | null>(null);
+  // Ruangan yang dipilih di dalam gedung (form KIB C). null = belum diubah (pakai data Master Ruangan).
+  const [ruangGedungSel, setRuangGedungSel] = useState<string[] | null>(null);
+  useEffect(() => { if (!isModalOpen) setRuangGedungSel(null); }, [isModalOpen]);
   // Saran autocomplete Kode BMD resmi berdasarkan nama barang yang diketik
   const [bmdSuggestions, setBmdSuggestions] = useState<MasterKodeBmd[]>([]);
   const [showBmdSuggestions, setShowBmdSuggestions] = useState(false);
@@ -488,7 +493,7 @@ export default function AsetTab({
 
     // Cari aset tanah referensi jika ada
     const firstLand = allAsets.find(a => getActiveKib(a.kategori) === 'A');
-    const defaultLandCode = firstLand?.id || 'TNH-2026-0001';
+    const defaultLandCode = firstLand?.id || ''; // tanpa data KIB A: biarkan kosong (wajib dipilih), jangan kode palsu
 
     const baseResult: Partial<Aset> & Record<string, any> = {
       id: autoId,
@@ -701,6 +706,9 @@ export default function AsetTab({
         errors.merek = 'Merek / Pabrikan wajib diisi (isi "-" jika tidak ada merek).';
       }
     } else if (activeKib === 'C') { // KIB C (Gedung & Bangunan)
+      if (!aset.kodeTanahKibA && !aset.kodeTanahGedung) {
+        errors.kodeTanahKibA = 'Lokasi gedung wajib dipilih: tanah (KIB A) tempat gedung ini berdiri.';
+      }
       const rawLuasGedung = Number(aset.luasLantaiM2 || aset.luasM2);
       if ((!aset.luasLantaiM2 && !aset.luasM2) || isNaN(rawLuasGedung) || rawLuasGedung <= 0) {
         errors.luasLantaiM2 = 'Luas lantai gedung (m²) wajib diisi angka positif (> 0).';
@@ -1014,6 +1022,10 @@ export default function AsetTab({
       };
 
       await onSaveAset(finalAset);
+      if (activeKib === 'C' && ruangGedungSel !== null && onSetRuangGedung) {
+        await onSetRuangGedung(finalAset.id, finalAset.nama, ruangGedungSel);
+      }
+      setRuangGedungSel(null);
       setIsModalOpen(false);
       setCurrentAset(null);
       setFormErrors({});
@@ -1525,7 +1537,7 @@ export default function AsetTab({
                 </span>
                 <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                   <Barcode size={18} className="text-indigo-600" />
-                  {currentAset.id && asets.some(x => x.id === currentAset.id) ? 'Ubah Inventaris Sarpras BMD' : 'Registrasi Sarpras BMD Baru'}
+                  {currentAset.id && asets.some(x => x.id === currentAset.id) ? 'Ubah Data Aset' : 'Tambah Data Aset'}
                 </h2>
               </div>
 
@@ -2544,7 +2556,7 @@ export default function AsetTab({
                         <div>
                           <div className="flex items-center justify-between mb-1">
                             <label className="block text-xs font-semibold text-slate-700">
-                              Kode Aset Tanah KIB A Terkait (Opsional)
+                              Lokasi: Berdiri di atas Tanah (KIB A) <span className="text-rose-500">*</span>
                             </label>
                             {isCustomKodeTanahActive && (
                               <button
@@ -2593,7 +2605,7 @@ export default function AsetTab({
                                     }}
                                     className="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
                                   >
-                                    <option value="">-- Tidak Terhubung / Belum Dipilih --</option>
+                                    <option value="">-- Pilih tanah tempat gedung berdiri --</option>
                                     {landAssets.map(land => (
                                       <option key={land.id} value={land.id}>
                                         {land.id} — {land.nama || 'Lahan Sekolah'} ({land.luasTanahM2 || land.luasM2 || 0} m²{land.nomorSertifikat || land.nomorSertifikatTanah ? ` • ${land.nomorSertifikat || land.nomorSertifikatTanah}` : ''})
@@ -2637,8 +2649,55 @@ export default function AsetTab({
                               </div>
                             );
                           })()}
+                          {formErrors.kodeTanahKibA && (
+                            <p className="text-[10px] text-rose-600 font-semibold mt-1 flex items-center gap-1">
+                              <AlertCircle size={12} className="shrink-0" />
+                              <span>{formErrors.kodeTanahKibA}</span>
+                            </p>
+                          )}
                         </div>
                       </div>
+
+                      {/* Ruangan di dalam gedung ini (langsung tersimpan ke Master Ruangan) */}
+                      {(() => {
+                        const gedungId = currentAset.id || '';
+                        const terpilih = ruangGedungSel ?? masterRuangs.filter(r => r.idGedungKibC && r.idGedungKibC === gedungId).map(r => r.id);
+                        const toggle = (id: string) => setRuangGedungSel(prev => {
+                          const base = prev ?? terpilih;
+                          return base.includes(id) ? base.filter(x => x !== id) : [...base, id];
+                        });
+                        return (
+                          <div className="p-3 bg-indigo-50/40 border border-indigo-100 rounded-xl space-y-2">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <label className="block text-xs font-semibold text-slate-700">
+                                Ruangan di dalam gedung ini <span className="text-slate-400 font-normal">({terpilih.length} dipilih)</span>
+                              </label>
+                              <span className="text-[10px] text-indigo-600 font-semibold">Otomatis tersimpan ke Master Ruangan</span>
+                            </div>
+                            {masterRuangs.length === 0 ? (
+                              <p className="text-[10px] text-amber-700">Belum ada data Master Ruangan.</p>
+                            ) : (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-48 overflow-y-auto pr-1">
+                                {masterRuangs.map(r => {
+                                  const diGedungLain = r.idGedungKibC && r.idGedungKibC !== gedungId;
+                                  return (
+                                    <label key={r.id} className="flex items-start gap-2 text-[11px] text-slate-700 bg-white border border-slate-100 rounded-lg px-2 py-1.5 cursor-pointer hover:bg-indigo-50">
+                                      <input type="checkbox" className="mt-0.5" checked={terpilih.includes(r.id)} onChange={() => toggle(r.id)} />
+                                      <span>
+                                        {r.nama}
+                                        {diGedungLain && !terpilih.includes(r.id) && (
+                                          <span className="block text-[9px] text-amber-600">sekarang di: {r.namaGedungKibC || r.idGedungKibC}</span>
+                                        )}
+                                      </span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            )}
+                            <p className="text-[10px] text-slate-500">Ruangan yang dicentang dicatat berada di gedung ini (kalau sebelumnya di gedung lain, dipindah ke sini). Ruangan baru tambahkan dulu di menu Master Ruangan.</p>
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
 

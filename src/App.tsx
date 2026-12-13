@@ -614,6 +614,12 @@ export default function App() {
     alert(`✓ Data Master Ruangan "${ruang.nama}" berhasil disimpan!`);
   };
 
+  const handleSetRuangGedung = async (gedungId: string, gedungNama: string, ruangIds: string[]) => {
+    const updated = await api.setRuangGedung(gedungId, gedungNama, ruangIds, activeOperator);
+    setMasterRuangs(updated);
+    setAuditLogs(api.getAuditLogs());
+  };
+
   const handleDeleteMasterRuang = async (id: string) => {
     const updated = await api.deleteMasterRuang(id, activeOperator);
     setMasterRuangs(updated);
@@ -697,6 +703,7 @@ export default function App() {
             onSaveMultipleAsets={handleSaveMultipleAsets}
             onDeleteAset={handleDeleteAset}
             onSplitAset={handleSplitAset}
+            onSetRuangGedung={handleSetRuangGedung}
             onLogPemusnahan={handleLogPemusnahan}
             onLogPemeliharaan={handleLogPemeliharaan}
             onOpenScanner={handleOpenScanner}

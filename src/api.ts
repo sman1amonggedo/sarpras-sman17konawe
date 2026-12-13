@@ -356,6 +356,30 @@ export const api = {
     return updated;
   },
 
+  // Tetapkan ruangan-ruangan yang berada di dalam sebuah gedung (KIB C) sekaligus, langsung dari
+  // form gedung - ruangan lain yang sebelumnya tercatat di gedung ini dilepas.
+  async setRuangGedung(gedungId: string, gedungNama: string, ruangIds: string[], operator?: string): Promise<MasterRuang[]> {
+    const pilih = new Set(ruangIds);
+    let berubah = false;
+    const updated = this.getMasterRuangs().map(r => {
+      if (pilih.has(r.id)) {
+        if (r.idGedungKibC === gedungId && r.namaGedungKibC === gedungNama) return r;
+        berubah = true;
+        return { ...r, idGedungKibC: gedungId, namaGedungKibC: gedungNama };
+      }
+      if (r.idGedungKibC === gedungId) {
+        berubah = true;
+        const { idGedungKibC, namaGedungKibC, ...rest } = r;
+        return rest as MasterRuang;
+      }
+      return r;
+    });
+    if (!berubah) return updated;
+    await persistMasterRuangs(updated, true);
+    await this.recordAuditLog(operator || 'Admin Sarpras', 'KELOLA_RUANG', gedungNama, `Menetapkan ${ruangIds.length} ruangan di gedung ${gedungId}`);
+    return updated;
+  },
+
   async deleteMasterRuang(id: string, operator?: string): Promise<MasterRuang[]> {
     const list = this.getMasterRuangs();
     const target = list.find(r => r.id === id);
