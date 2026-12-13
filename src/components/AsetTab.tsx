@@ -3240,7 +3240,7 @@ export default function AsetTab({
                         <span>Menyimpan ke Database...</span>
                       </>
                     ) : (
-                      <span>Simpan Inventaris BMD ({currentKibObj.code})</span>
+                      <span>Simpan ({currentKibObj.code})</span>
                     )}
                   </button>
                 </div>
