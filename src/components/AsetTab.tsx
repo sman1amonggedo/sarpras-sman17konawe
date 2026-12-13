@@ -188,6 +188,7 @@ export default function AsetTab({
   const [searchTerm, setSearchTerm] = useState('');
   const [filterRuang, setFilterRuang] = useState<string>('Semua');
   const [filterKondisi, setFilterKondisi] = useState<string>('Semua');
+  const [filterKib, setFilterKib] = useState<string>('Semua');
   const [filterTahun, setFilterTahun] = useState<string>('Semua');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPemusnahanModalOpen, setIsPemusnahanModalOpen] = useState(false);
@@ -1117,6 +1118,16 @@ export default function AsetTab({
   };
 
   // Filtered dataset
+  // Golongan KIB sebuah aset (kategori lama ikut dipetakan, sama seperti menu Laporan & KIB)
+  const kibDari = (kategori: string): string => {
+    const k = kategori || '';
+    const m = /^KIB ([A-F])/.exec(k);
+    if (m) return m[1];
+    if (k.startsWith('Sarana')) return 'B';
+    if (k.startsWith('Prasarana')) return 'C';
+    if (k.startsWith('Perlengkapan')) return 'E';
+    return '?';
+  };
   const filteredAsets = asets.filter(item => {
     const q = searchTerm.toLowerCase();
     const matchSearch =
@@ -1128,7 +1139,9 @@ export default function AsetTab({
     const matchKondisi = filterKondisi === 'Semua' || item.kondisi === filterKondisi;
     const matchTahun = filterTahun === 'Semua' || String(item.tahunPerolehan) === filterTahun;
 
-    return matchSearch && matchRuang && matchKondisi && matchTahun;
+    const matchKib = filterKib === 'Semua' || kibDari(item.kategori) === filterKib;
+
+    return matchSearch && matchRuang && matchKondisi && matchTahun && matchKib;
   });
 
   return (
@@ -1185,7 +1198,7 @@ export default function AsetTab({
 
       {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-3">
-        <div className="md:col-span-5 relative">
+        <div className="md:col-span-3 relative">
           <Search size={18} className="absolute left-3 top-3 text-slate-400" />
           <input
             type="text"
@@ -1194,6 +1207,20 @@ export default function AsetTab({
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full text-sm pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
           />
+        </div>
+
+        <div className="md:col-span-2 flex items-center gap-2">
+          <Filter size={16} className="text-slate-400 shrink-0" />
+          <select
+            value={filterKib}
+            onChange={(e) => setFilterKib(e.target.value)}
+            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition font-medium"
+          >
+            <option value="Semua">Semua KIB ({asets.length})</option>
+            {[['A', 'Tanah'], ['B', 'Peralatan & Mesin'], ['C', 'Gedung & Bangunan'], ['D', 'Jalan, Irigasi & Jaringan'], ['E', 'Aset Tetap Lainnya'], ['F', 'Konstruksi Dlm Pengerjaan']].map(([k, n]) => (
+              <option key={k} value={k}>KIB {k} - {n} ({asets.filter(a => kibDari(a.kategori) === k).length})</option>
+            ))}
+          </select>
         </div>
 
         <div className="md:col-span-3 flex items-center gap-2">
