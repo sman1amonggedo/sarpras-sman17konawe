@@ -1144,7 +1144,8 @@ export default function AsetTab({
       (item.id || '').toLowerCase().includes(q) ||
       (item.merek || '').toLowerCase().includes(q);
       
-    const matchRuang = filterRuang === 'Semua' || item.ruangLokasi === filterRuang;
+    // Tanah (A), Gedung (C), Jalan/Jaringan (D) tidak "berada di ruang" - tidak ikut filter ruang
+    const matchRuang = filterRuang === 'Semua' || (!['A', 'C', 'D'].includes(getActiveKib(item.kategori)) && item.ruangLokasi === filterRuang);
     const matchKondisi = filterKondisi === 'Semua' || item.kondisi === filterKondisi;
     const matchTahun = filterTahun === 'Semua' || String(item.tahunPerolehan) === filterTahun;
 
@@ -1365,7 +1366,28 @@ export default function AsetTab({
                   <div className="mt-3 space-y-1.5 border-t border-slate-50 pt-3">
                     <div className="flex items-center gap-1.5 text-[11px] text-slate-600 font-medium flex-wrap">
                       <RefreshCw size={12} className="text-slate-400" />
-                      <span>Lokasi: <span className="text-slate-800 font-bold">{aset.ruangLokasi}</span></span>
+                      {(() => {
+                        const kib = getActiveKib(aset.kategori);
+                        const ax = aset as Aset & Record<string, any>;
+                        if (kib === 'A') {
+                          return <span>Alamat: <span className="text-slate-800 font-bold">{ax.letakAlamatTanah || ax.letakAlamat || '-'}</span></span>;
+                        }
+                        if (kib === 'D') {
+                          return <span>Lokasi: <span className="text-slate-800 font-bold">{ax.lokasiJaringan || ax.letakAlamat || '-'}</span></span>;
+                        }
+                        if (kib === 'C') {
+                          const kodeTanah = ax.kodeTanahKibA || ax.kodeTanahGedung;
+                          const tanah = kodeTanah ? asets.find(t => t.id === kodeTanah) : undefined;
+                          const ruangDiGedung = masterRuangs.filter(r => r.idGedungKibC === aset.id).map(r => r.nama);
+                          return (
+                            <span className="flex flex-col gap-0.5">
+                              <span>Di atas tanah: <span className="text-slate-800 font-bold">{tanah ? `${tanah.nama} (${tanah.id})` : (kodeTanah || 'belum dipilih')}</span></span>
+                              <span>Ruangan: <span className="text-slate-800 font-bold">{ruangDiGedung.length ? ruangDiGedung.join(', ') : (aset.ruangLokasi ? `${aset.ruangLokasi} (data lama - hubungkan di Master Ruangan)` : 'belum ada')}</span></span>
+                            </span>
+                          );
+                        }
+                        return <span>Lokasi: <span className="text-slate-800 font-bold">{aset.ruangLokasi}</span></span>;
+                      })()}
                       {aset.lokasiPerluVerifikasi && (
                         <span className="text-[9px] font-bold uppercase tracking-wide bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded" title="Lokasi baru dirapikan otomatis dari data ARKAS - perlu dicek fisik saat opname">
                           Perlu verifikasi
