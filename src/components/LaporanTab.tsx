@@ -10,6 +10,7 @@ import { SULTRA_LOGO_BASE64, SCHOOL_LOGO_BASE64 } from '../assets/logoBase64';
 import { getKibConfig, formatAsetKibRow, getKirConfig, formatKirRow } from '../utils/kibReportHelper';
 import BlankoKibDoc from './documents/BlankoKibDoc';
 import { localDate } from '../utils/localDate';
+import { golonganKib, adaDiRuang } from '../utils/kib';
 
 interface MonthlyBackup {
   id: string;
@@ -190,20 +191,20 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
 
   const currentAssets = overrideAssets || asets;
   const activeAsets = currentAssets.filter(a => a.kondisi !== 'Dihapuskan');
-  const roomAsets = activeAsets.filter(a => a.ruangLokasi === selectedRuang);
+  const roomAsets = activeAsets.filter(a => adaDiRuang(a.kategori) && a.ruangLokasi === selectedRuang);
 
   const kibAsets = activeAsets.filter(a => {
     // 1. Filter Kategori KIB
     if (selectedKibType === 'A') {
       if (a.kategori !== 'KIB A (Tanah)') return false;
     } else if (selectedKibType === 'B') {
-      if (a.kategori !== 'KIB B (Peralatan dan Mesin)' && a.kategori !== 'Sarana (Peralatan Belajar)' && a.kategori !== 'Sarana (Bahan Pembelajaran)') return false;
+      if (golonganKib(a.kategori) !== 'B') return false;
     } else if (selectedKibType === 'C') {
       if (a.kategori !== 'KIB C (Gedung dan Bangunan)' && a.kategori !== 'Prasarana (Bangunan/Fasilitas)') return false;
     } else if (selectedKibType === 'D') {
       if (a.kategori !== 'KIB D (Jalan, Irigasi, dan Jaringan)') return false;
     } else if (selectedKibType === 'E') {
-      if (a.kategori !== 'KIB E (Aset Tetap Lainnya)' && a.kategori !== 'Perlengkapan (Mebel/Meja/Kursi)') return false;
+      if (golonganKib(a.kategori) !== 'E') return false;
     } else if (selectedKibType === 'F') {
       if (a.kategori !== 'KIB F (Konstruksi dalam Pengerjaan)') return false;
     }

@@ -540,7 +540,7 @@ export default function AsetTab({
       baseResult.kondisiBangunanTingkat = 'Tidak Bertingkat';
       baseResult.luasLantaiM2 = 72;
       baseResult.nomorDokumenGedung = `IMB-GDG/${yr}/${paddingId}`;
-      baseResult.tanggalDokumenGedung = localDate();
+      baseResult.tanggalDokumenGedung = ''; // diisi tanggal dokumen sebenarnya, bukan hari ini
       baseResult.statusTanahGedung = 'Tanah Hak Pakai Pemerintah Daerah';
       baseResult.kodeTanahKibA = defaultLandCode;
       baseResult.kodeTanahGedung = defaultLandCode;
@@ -1152,9 +1152,9 @@ export default function AsetTab({
     const k = kategori || '';
     const m = /^KIB ([A-F])/.exec(k);
     if (m) return m[1];
-    if (k.startsWith('Sarana')) return 'B';
+    if (k.startsWith('Sarana (Bahan')) return 'E';
+    if (k.startsWith('Sarana') || k.startsWith('Perlengkapan')) return 'B'; // mebel = Peralatan & Mesin
     if (k.startsWith('Prasarana')) return 'C';
-    if (k.startsWith('Perlengkapan')) return 'E';
     return '?';
   };
   // Induk yang unit pecahannya (ID-01, ID-02, ...) sudah ada = duplikat (pernah dipecah, lalu

@@ -3,6 +3,7 @@ import { Aset, Peminjaman, LogPemusnahan, PengaturanSekolah, BarangHabisPakai } 
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, PieChart, Pie, Cell, Legend } from 'recharts';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertTriangle, Archive, Award, BookOpen, CheckCircle, Clock, Database, MapPin, Users, Smartphone, ArrowUpRight, X, Search, FileText, FileCheck2, Scale, Package, ShoppingCart, ArrowRight, BellRing } from 'lucide-react';
+import { adaDiRuang } from '../utils/kib';
 
 interface DashboardTabProps {
   asets: Aset[];
@@ -116,7 +117,7 @@ export default function DashboardTab({
   // 2. Data preparation for Condition Pie Chart (Mendukung filter cepat per ruangan)
   const roomFilteredAsets = filterRuangDashboard === 'Semua' 
     ? activeAsets 
-    : activeAsets.filter(a => a.ruangLokasi === filterRuangDashboard);
+    : activeAsets.filter(a => adaDiRuang(a.kategori) && a.ruangLokasi === filterRuangDashboard);
 
   const kondisiStats = roomFilteredAsets.reduce((acc, item) => {
     acc[item.kondisi] = (acc[item.kondisi] || 0) + qty(item.jumlah);
@@ -130,10 +131,10 @@ export default function DashboardTab({
   ].filter(d => d.value > 0);
 
   // List unique rooms for fast filter
-  const uniqueRooms = Array.from(new Set(activeAsets.map(a => a.ruangLokasi).filter(Boolean))).sort();
+  const uniqueRooms = Array.from(new Set(activeAsets.filter(a => adaDiRuang(a.kategori)).map(a => a.ruangLokasi).filter(Boolean))).sort();
 
   // 3. Data preparation for Location Bar Chart
-  const lokasiStats = activeAsets.reduce((acc, item) => {
+  const lokasiStats = activeAsets.filter(a => adaDiRuang(a.kategori)).reduce((acc, item) => {
     acc[item.ruangLokasi] = (acc[item.ruangLokasi] || 0) + qty(item.jumlah);
     return acc;
   }, {} as Record<string, number>);

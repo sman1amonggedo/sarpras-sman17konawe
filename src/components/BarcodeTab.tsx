@@ -274,13 +274,13 @@ export default function BarcodeTab({ asets, logoUrl, namaSekolah = "SMA Negeri 1
     } else if (kibFilter === 'A') {
       return cat.includes('KIB A') || cat.includes('TANAH');
     } else if (kibFilter === 'B') {
-      return cat.includes('KIB B') || cat.includes('PERALATAN') || cat.includes('SARANA');
+      return cat.includes('KIB B') || cat.includes('PERALATAN') || cat.includes('PERLENGKAPAN') || (cat.includes('SARANA') && !cat.includes('BAHAN PEMBELAJARAN'));
     } else if (kibFilter === 'C') {
       return cat.includes('KIB C') || cat.includes('GEDUNG') || cat.includes('BANGUNAN') || cat.includes('PRASARANA');
     } else if (kibFilter === 'D') {
       return cat.includes('KIB D') || cat.includes('JALAN') || cat.includes('JARINGAN');
     } else if (kibFilter === 'E') {
-      return cat.includes('KIB E') || cat.includes('PERLENGKAPAN') || cat.includes('LAINNYA');
+      return cat.includes('KIB E') || cat.includes('LAINNYA') || cat.includes('BAHAN PEMBELAJARAN');
     } else if (kibFilter === 'F') {
       return cat.includes('KIB F') || cat.includes('KONSTRUKSI') || cat.includes('KDP');
     }
@@ -727,7 +727,7 @@ export default function BarcodeTab({ asets, logoUrl, namaSekolah = "SMA Negeri 1
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
                   kibFilter === 'PHYSICAL_ONLY' ? 'bg-sky-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-800'
                 }`}
-                title="Hanya barang bergerak / sarana fisik (KIB B Peralatan/Mesin & KIB E Perlengkapan)"
+                title="Hanya barang bergerak / sarana fisik (KIB B Peralatan/Mesin & KIB E Aset Tetap Lainnya)"
               >
                 <span>📦 Barang Bergerak / Fisik</span>
                 <span className="text-[9px] bg-white/20 px-1.5 py-0.2 rounded font-extrabold">Rekomendasi</span>
@@ -746,7 +746,7 @@ export default function BarcodeTab({ asets, logoUrl, namaSekolah = "SMA Negeri 1
                   kibFilter === 'E' ? 'bg-sky-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-800'
                 }`}
               >
-                KIB E (Lainnya/Perlengkapan)
+                KIB E (Aset Tetap Lainnya)
               </button>
               <button
                 onClick={() => setKibFilter('ALL')}
