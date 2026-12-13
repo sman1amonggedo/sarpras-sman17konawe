@@ -806,6 +806,10 @@ export default function AsetTab({
 
   const handleConfirmSplitAset = async (targetAset: Aset) => {
     if (!targetAset || targetAset.jumlah <= 1) return;
+    if (isIndukDuplikat(targetAset)) {
+      alert(`Barang ini sudah pernah dipecah (unit ${targetAset.id}-01 dst. sudah ada). Hapus data induk ini, jangan dipecah lagi.`);
+      return;
+    }
     setIsSplittingAset(true);
 
     try {
@@ -1128,6 +1132,11 @@ export default function AsetTab({
     if (k.startsWith('Perlengkapan')) return 'E';
     return '?';
   };
+  // Induk yang unit pecahannya (ID-01, ID-02, ...) sudah ada = duplikat (pernah dipecah, lalu
+  // data induknya muncul lagi, mis. terbawa saat pindah server). Tidak boleh dipecah ulang.
+  const asetIds = new Set(asets.map(a => a.id));
+  const unitPecahanDari = (id: string) => asets.filter(b => b.id.startsWith(id + '-') && /^\d{2}$/.test(b.id.slice(id.length + 1))).length;
+  const isIndukDuplikat = (a: Aset) => asetIds.has(`${a.id}-01`) && unitPecahanDari(a.id) > 0;
   const filteredAsets = asets.filter(item => {
     const q = searchTerm.toLowerCase();
     const matchSearch =
@@ -1387,7 +1396,12 @@ export default function AsetTab({
                 {/* Bottom Actions */}
                 {aset.kondisi !== 'Dihapuskan' && (
                   <div className="pt-3 border-t border-slate-50 space-y-2">
-                    {aset.jumlah > 1 && userRole === 'admin' && (
+                    {isIndukDuplikat(aset) && (
+                      <div className="w-full py-1.5 px-2 bg-rose-50 text-rose-800 border border-rose-200 font-bold text-[11px] rounded-xl text-center" title="Barang ini sudah pernah dipecah menjadi unit satuan. Data induk ini sisa yang muncul lagi.">
+                        Duplikat: sudah dipecah jadi {unitPecahanDari(aset.id)} unit ({aset.id}-01 dst.). Pindahkan perubahan ke unitnya, lalu hapus data ini.
+                      </div>
+                    )}
+                    {aset.jumlah > 1 && userRole === 'admin' && !isIndukDuplikat(aset) && (
                       <button
                         type="button"
                         onClick={() => setSelectedAsetForSplit(aset)}
