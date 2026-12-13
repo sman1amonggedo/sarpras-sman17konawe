@@ -219,6 +219,7 @@ export default function AsetTab({
   const [selectedAsetForMove, setSelectedAsetForMove] = useState<Aset | null>(null);
   const [moveTargetKategori, setMoveTargetKategori] = useState<KategoriAset | null>(null);
   const [moveTargetRuang, setMoveTargetRuang] = useState<string>('');
+  const [moveTargetTanah, setMoveTargetTanah] = useState<string>('');
   const [isMovingAset, setIsMovingAset] = useState(false);
 
   // State untuk Fitur Riwayat Pemeliharaan/Perawatan Aset
@@ -762,15 +763,27 @@ export default function AsetTab({
     return errors;
   };
 
+  // Lokasi di form Pindahkan mengikuti KIB tujuan: gedung (C) -> tanah KIB A, tanah/jalan (A/D) ->
+  // alamat (diubah lewat Ubah data), barang (B/E/F) -> ruang dari Master Ruangan.
+  const moveKib = moveTargetKategori ? getActiveKib(moveTargetKategori) : 'B';
+  const moveTanahLama = selectedAsetForMove ? String((selectedAsetForMove as any).kodeTanahKibA || (selectedAsetForMove as any).kodeTanahGedung || '') : '';
+  const moveAdaPerubahan = !!selectedAsetForMove && (
+    moveTargetKategori !== selectedAsetForMove.kategori ||
+    (moveKib === 'C' ? moveTargetTanah !== moveTanahLama : (['A', 'D'].includes(moveKib) ? false : moveTargetRuang !== selectedAsetForMove.ruangLokasi))
+  );
+  const moveLokasiLengkap = moveKib === 'C' ? !!moveTargetTanah : (['A', 'D'].includes(moveKib) ? true : !!moveTargetRuang);
+
   const handleConfirmMoveAset = async () => {
-    if (!selectedAsetForMove || !moveTargetKategori || !moveTargetRuang) return;
+    if (!selectedAsetForMove || !moveTargetKategori || !moveLokasiLengkap) return;
     setIsMovingAset(true);
     try {
-      const movedAset: Aset = {
-        ...selectedAsetForMove,
-        kategori: moveTargetKategori,
-        ruangLokasi: moveTargetRuang,
-      };
+      const movedAset: Aset & Record<string, any> = { ...selectedAsetForMove, kategori: moveTargetKategori };
+      if (moveKib === 'C') {
+        movedAset.kodeTanahKibA = moveTargetTanah;
+        movedAset.kodeTanahGedung = moveTargetTanah;
+      } else if (!['A', 'D'].includes(moveKib)) {
+        movedAset.ruangLokasi = moveTargetRuang;
+      }
       await onSaveAset(movedAset);
       setSelectedAsetForMove(null);
       setMoveTargetKategori(null);
@@ -1468,6 +1481,7 @@ export default function AsetTab({
                               setSelectedAsetForMove(aset);
                               setMoveTargetKategori(aset.kategori);
                               setMoveTargetRuang(aset.ruangLokasi);
+                              setMoveTargetTanah(String((aset as any).kodeTanahKibA || (aset as any).kodeTanahGedung || ''));
                             }}
                             className="px-3 py-2 border border-purple-200 hover:bg-purple-50 active:bg-purple-100 text-purple-600 rounded-xl flex items-center justify-center transition cursor-pointer"
                             title="Pindahkan aset (ubah KIB / ruang lokasi)"
@@ -3629,24 +3643,61 @@ export default function AsetTab({
               </div>
 
               <div className="mb-5">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1.5 uppercase tracking-wide">Lokasi / Ruang</label>
-                <p className="text-[10px] text-slate-400 mb-2">Sekarang: <span className="font-semibold text-slate-600">{selectedAsetForMove.ruangLokasi}</span></p>
-                <RuangSelect
-                  value={moveTargetRuang}
-                  onChange={val => setMoveTargetRuang(val)}
-                  spaces={spaces}
-                  onQuickAddRuang={onQuickAddRuang}
-                  allowAddNew={userRole === 'admin'}
-                  className="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
-                />
+                {moveKib === 'C' ? (() => {
+                  const tanahList = asets.filter(a => getActiveKib(a.kategori) === 'A');
+                  const namaTanah = (id: string) => { const t = tanahList.find(x => x.id === id); return t ? `${t.nama} (${t.id})` : (id || 'belum dipilih'); };
+                  return (
+                    <>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1.5 uppercase tracking-wide">Lokasi: Berdiri di atas Tanah (KIB A)</label>
+                      <p className="text-[10px] text-slate-400 mb-2">Sekarang: <span className="font-semibold text-slate-600">{namaTanah(moveTanahLama)}</span></p>
+                      {tanahList.length > 0 ? (
+                        <select
+                          value={moveTargetTanah}
+                          onChange={e => setMoveTargetTanah(e.target.value)}
+                          className="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                        >
+                          <option value="">-- Pilih tanah tempat gedung berdiri --</option>
+                          {moveTargetTanah && !tanahList.some(t => t.id === moveTargetTanah) && <option value={moveTargetTanah}>{moveTargetTanah}</option>}
+                          {tanahList.map(t => <option key={t.id} value={t.id}>{t.nama} ({t.id})</option>)}
+                        </select>
+                      ) : (
+                        <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2">Belum ada data tanah (KIB A). Tambahkan dulu data tanahnya.</p>
+                      )}
+                      <p className="text-[10px] text-slate-400 mt-1.5">Ruangan di dalam gedung diatur lewat tombol "Ubah data" gedung ini.</p>
+                    </>
+                  );
+                })() : ['A', 'D'].includes(moveKib) ? (
+                  <>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5 uppercase tracking-wide">Lokasi</label>
+                    <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-100 rounded-xl p-2">
+                      {moveKib === 'A' ? 'Tanah' : 'Jalan / jaringan'} tidak ditempatkan di ruang. Alamat/lokasinya diubah lewat tombol "Ubah data".
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5 uppercase tracking-wide">Lokasi / Ruang</label>
+                    <p className="text-[10px] text-slate-400 mb-2">Sekarang: <span className="font-semibold text-slate-600">{selectedAsetForMove.ruangLokasi}</span></p>
+                    <RuangSelect
+                      value={moveTargetRuang}
+                      onChange={val => setMoveTargetRuang(val)}
+                      spaces={spaces}
+                      onQuickAddRuang={onQuickAddRuang}
+                      allowAddNew={userRole === 'admin'}
+                      className="w-full text-sm px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                    />
+                  </>
+                )}
               </div>
 
-              {(moveTargetKategori !== selectedAsetForMove.kategori || moveTargetRuang !== selectedAsetForMove.ruangLokasi) && (
+              {moveAdaPerubahan && (
                 <div className="bg-purple-50/80 border border-purple-200/80 rounded-2xl p-3 mb-4 text-[11px] text-purple-900 space-y-1">
                   {moveTargetKategori !== selectedAsetForMove.kategori && (
                     <p>• Kategori: <strong>{selectedAsetForMove.kategori}</strong> → <strong>{moveTargetKategori}</strong></p>
                   )}
-                  {moveTargetRuang !== selectedAsetForMove.ruangLokasi && (
+                  {moveKib === 'C' && moveTargetTanah !== moveTanahLama && (
+                    <p>• Tanah: <strong>{moveTanahLama || '-'}</strong> → <strong>{moveTargetTanah || '-'}</strong></p>
+                  )}
+                  {!['A', 'C', 'D'].includes(moveKib) && moveTargetRuang !== selectedAsetForMove.ruangLokasi && (
                     <p>• Ruang: <strong>{selectedAsetForMove.ruangLokasi}</strong> → <strong>{moveTargetRuang}</strong></p>
                   )}
                 </div>
@@ -3663,7 +3714,7 @@ export default function AsetTab({
                 </button>
                 <button
                   type="button"
-                  disabled={isMovingAset || (moveTargetKategori === selectedAsetForMove.kategori && moveTargetRuang === selectedAsetForMove.ruangLokasi)}
+                  disabled={isMovingAset || !moveAdaPerubahan || !moveLokasiLengkap}
                   onClick={handleConfirmMoveAset}
                   className="px-4 py-2 bg-purple-600 hover:bg-purple-700 active:bg-purple-800 disabled:opacity-40 text-white text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-2 shadow-md shadow-purple-600/15"
                 >
