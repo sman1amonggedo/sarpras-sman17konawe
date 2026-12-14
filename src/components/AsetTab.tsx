@@ -158,6 +158,7 @@ interface AsetTabProps {
   onDeleteAset: (id: string) => Promise<void>;
   onSplitAset?: (oldId: string, newAsets: Aset[]) => Promise<void>;
   onSetRuangGedung?: (gedungId: string, gedungNama: string, ruangIds: string[]) => Promise<void>;
+  onRenameAset?: (oldId: string, aset: Aset) => Promise<void>;
   onLogPemusnahan: (log: LogPemusnahan) => Promise<void>;
   onLogPemeliharaan?: (log: LogPemeliharaan) => Promise<void>;
   onOpenScanner: (actionType: 'search' | 'aset_form', callback?: (code: string) => void) => void;
@@ -179,6 +180,7 @@ export default function AsetTab({
   onDeleteAset,
   onSplitAset,
   onSetRuangGedung,
+  onRenameAset,
   onLogPemusnahan,
   onLogPemeliharaan,
   onOpenScanner,
@@ -200,7 +202,9 @@ export default function AsetTab({
   const [currentAset, setCurrentAset] = useState<Partial<Aset> | null>(null);
   // Ruangan yang dipilih di dalam gedung (form KIB C). null = belum diubah (pakai data Master Ruangan).
   const [ruangGedungSel, setRuangGedungSel] = useState<string[] | null>(null);
-  useEffect(() => { if (!isModalOpen) setRuangGedungSel(null); }, [isModalOpen]);
+  // ID asli aset yang sedang diedit (null = tambah baru). Kalau ID diubah saat edit -> ganti kode, bukan aset baru.
+  const [editOriginalId, setEditOriginalId] = useState<string | null>(null);
+  useEffect(() => { if (!isModalOpen) { setRuangGedungSel(null); setEditOriginalId(null); } }, [isModalOpen]);
   // Saran autocomplete Kode BMD resmi berdasarkan nama barang yang diketik
   const [bmdSuggestions, setBmdSuggestions] = useState<MasterKodeBmd[]>([]);
   const [showBmdSuggestions, setShowBmdSuggestions] = useState(false);
@@ -454,11 +458,12 @@ export default function AsetTab({
     };
     const prefix = prefixMap[kibId] || 'SAR';
 
-    // Cari sequence tertinggi secara global
+    // Cari nomor urut tertinggi dari ID berpola baku (mis. SAR-2026-0251). ID lain (nomor seri,
+    // ID lama berangka panjang, unit pecahan "-01") tidak ikut supaya nomor tidak meloncat jauh.
     const maxIdSeq = allAsets.reduce((max, a) => {
-      const parts = (a.id || '').split('-');
-      const num = parseInt(parts[parts.length - 1] || '0', 10);
-      return !isNaN(num) && num > max ? num : max;
+      const m = /^[A-Z]{3}-\d{4}-(\d{1,5})$/.exec(a.id || '');
+      const num = m ? parseInt(m[1], 10) : 0;
+      return num > max ? num : max;
     }, 0);
     const nextSeqNum = Math.max(allAsets.length + 1, maxIdSeq + 1);
     const paddingId = String(nextSeqNum).padStart(4, '0');
@@ -907,6 +912,7 @@ export default function AsetTab({
   };
 
   const handleEditClick = (aset: Aset) => {
+    setEditOriginalId(aset.id);
     const kibId = getActiveKib(aset.kategori);
     const smart = generateSmartAsetDefaults(kibId, asets, pengaturan, spaces);
 
@@ -1036,9 +1042,28 @@ export default function AsetTab({
         tahunPerolehan: typeof parsedTahun === 'number' && parsedTahun > 0 ? parsedTahun : new Date().getFullYear()
       };
 
-      await onSaveAset(finalAset);
-      if (activeKib === 'C' && ruangGedungSel !== null && onSetRuangGedung) {
-        await onSetRuangGedung(finalAset.id, finalAset.nama, ruangGedungSel);
+      const isRename = !!editOriginalId && finalAset.id !== editOriginalId;
+      // Kode/ID tidak boleh bertabrakan dengan aset lain (dulu: ID sama = diam-diam menimpa aset lain)
+      if ((isRename || !editOriginalId) && asets.some(a => a.id === finalAset.id)) {
+        alert(`Kode Barcode / ID "${finalAset.id}" sudah dipakai aset lain. Tekan tombol Auto untuk membuat kode baru.`);
+        return;
+      }
+      // Nomor seri unit elektronik tidak mungkin sama
+      const sn = String(finalAset.serialNumber || '').trim().toLowerCase();
+      if (sn && sn !== '-') {
+        const kembar = asets.find(a => a.id !== editOriginalId && a.id !== finalAset.id && String(a.serialNumber || '').trim().toLowerCase() === sn);
+        if (kembar && !confirm(`Nomor seri "${finalAset.serialNumber}" sudah dipakai aset lain:\n${kembar.nama} (${kembar.id})\n\nTetap simpan?`)) {
+          return;
+        }
+      }
+      if (isRename && onRenameAset) {
+        await onRenameAset(editOriginalId!, finalAset);
+      } else {
+        await onSaveAset(finalAset);
+      }
+      if (activeKib === 'C' && onSetRuangGedung) {
+        const ruangIds = ruangGedungSel ?? (isRename ? masterRuangs.filter(r => r.idGedungKibC === editOriginalId).map(r => r.id) : null);
+        if (ruangIds) await onSetRuangGedung(finalAset.id, finalAset.nama, ruangIds);
       }
       setRuangGedungSel(null);
       setIsModalOpen(false);
@@ -2676,7 +2701,7 @@ export default function AsetTab({
 
                       {/* Ruangan di dalam gedung ini (langsung tersimpan ke Master Ruangan) */}
                       {(() => {
-                        const gedungId = currentAset.id || '';
+                        const gedungId = editOriginalId || currentAset.id || '';
                         const terpilih = ruangGedungSel ?? masterRuangs.filter(r => r.idGedungKibC && r.idGedungKibC === gedungId).map(r => r.id);
                         const toggle = (id: string) => setRuangGedungSel(prev => {
                           const base = prev ?? terpilih;

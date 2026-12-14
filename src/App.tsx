@@ -353,6 +353,21 @@ export default function App() {
     alertSaveResult('Penghapusan Aset', updated.synced);
   };
 
+  const handleRenameAset = async (oldId: string, aset: Aset) => {
+    const stamped = { ...aset, updatedAt: new Date().toISOString() };
+    const updated = await api.renameAset(oldId, stamped);
+    setAsets(updated);
+    const newLogs = await api.recordAuditLog(
+      activeOperator,
+      'EDIT_ASET',
+      `${aset.nama} (${aset.id})`,
+      `Mengganti kode aset ${oldId} menjadi ${aset.id} (data yang sama, bukan aset baru)`
+    );
+    setAuditLogs(newLogs);
+    applyData(api.getSnapshot());
+    alertSaveResult('Data Aset', updated.synced);
+  };
+
   const handleSplitAset = async (oldId: string, newAsets: Aset[]) => {
     setIsLoading(true);
     try {
@@ -704,6 +719,7 @@ export default function App() {
             onDeleteAset={handleDeleteAset}
             onSplitAset={handleSplitAset}
             onSetRuangGedung={handleSetRuangGedung}
+            onRenameAset={handleRenameAset}
             onLogPemusnahan={handleLogPemusnahan}
             onLogPemeliharaan={handleLogPemeliharaan}
             onOpenScanner={handleOpenScanner}

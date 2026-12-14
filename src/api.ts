@@ -159,6 +159,27 @@ export const api = {
     return deleteItem<Aset>('asets', id, `Hapus Aset: ${id}`);
   },
 
+  // Ganti kode (ID) sebuah aset saat diedit: simpan dengan ID baru, hapus dokumen ID lama, dan
+  // pindahkan riwayat peminjaman / pemeliharaan / pemusnahan ke ID baru. BUKAN menambah aset baru.
+  async renameAset(oldId: string, aset: Aset): Promise<SyncedArray<Aset>> {
+    const writes: Promise<boolean>[] = [];
+    for (const key of ['peminjamans', 'pemeliharaans', 'pemusnahans'] as const) {
+      for (const r of store.getList<any>(key).filter((x: any) => x.asetId === oldId)) {
+        const moved = { ...r, asetId: aset.id, updatedAt: new Date().toISOString() };
+        store.upsertLocal(key, moved);
+        writes.push(store.writeDoc(COLLECTIONS[key], moved.id, moved, `Pindah riwayat ke ${aset.id}`));
+      }
+    }
+    store.upsertLocal('asets', aset);
+    store.removeLocal('asets', oldId);
+    const [saved, deleted, ...rest] = await Promise.all([
+      store.writeDoc(COLLECTIONS.asets, aset.id, aset, asetLabel(aset)),
+      store.removeDoc(COLLECTIONS.asets, oldId, `Ganti kode aset: ${oldId} -> ${aset.id}`),
+      ...writes
+    ]);
+    return withSyncFlag(store.getList<Aset>('asets'), saved && deleted && rest.every(Boolean));
+  },
+
   // Split single bulk aset into individual 1-unit asets atomically
   async splitAset(oldId: string, newAsets: Aset[]): Promise<SyncedArray<Aset>> {
     store.removeLocal('asets', oldId);
