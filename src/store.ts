@@ -103,11 +103,21 @@ const resolvedCache = new WeakMap<object, { v: number; r: any }>();
 const photoQueue: string[] = [];
 const photoQueued = new Set<string>();
 const photoFailed = new Set<string>();
+const photoMissing = new Set<string>(); // dokumen fotonya memang tidak ada di server
+let photoRetryTimer: ReturnType<typeof setTimeout> | null = null;
 let photoActive = 0;
 
 if (typeof window !== 'undefined') {
   // Foto yang gagal dimuat saat offline dicoba lagi begitu online.
-  window.addEventListener('online', () => { photoFailed.clear(); emit(); });
+  window.addEventListener('online', retryFailedPhotos);
+}
+
+/** Coba lagi foto yang belum berhasil diunduh. */
+export function retryFailedPhotos(): void {
+  if (photoRetryTimer) { clearTimeout(photoRetryTimer); photoRetryTimer = null; }
+  for (const id of Array.from(photoFailed)) if (!photoMissing.has(id)) photoFailed.delete(id);
+  photoVersion++; // supaya resolveItem memeriksa ulang dan meminta foto yang kurang
+  emit();
 }
 
 function requestPhoto(id: string): void {
@@ -139,22 +149,80 @@ async function loadPhoto(id: string): Promise<void> {
   try {
     const snap = await getDocFromCache(ref);
     if (snap.exists()) value = snap.data().data;
+    else photoMissing.add(id); // server pernah menjawab bahwa foto ini tidak ada
   } catch (e) { /* belum ada di cache */ }
   if (!value && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
     try {
       const snap = await getDocFromServer(ref);
       if (snap.exists()) value = snap.data().data;
+      else photoMissing.add(id);
     } catch (e) {
       console.warn(`[Store] Foto ${id} belum bisa dimuat:`, e);
     }
   }
   if (value) {
+    photoMissing.delete(id);
     photoCache.set(id, value);
     photoVersion++;
     emit();
   } else {
     photoFailed.add(id);
+    if (!photoMissing.has(id) && !photoRetryTimer) photoRetryTimer = setTimeout(retryFailedPhotos, 60000);
+    emit();
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Kesiapan offline: seberapa banyak data & foto yang sudah tersimpan di perangkat ini
+// ---------------------------------------------------------------------------------------------
+const KEY_DATA_LENGKAP = 'esarpras_data_offline_lengkap';
+const collFromServer = new Set<CollKey>();
+let dataLengkap = false;
+try { dataLengkap = localStorage.getItem(KEY_DATA_LENGKAP) === '1'; } catch (e) { /* abaikan */ }
+
+function markFromServer(key: CollKey): void {
+  collFromServer.add(key);
+  if (dataLengkap || collFromServer.size < COLL_KEYS.length) return;
+  dataLengkap = true;
+  try { localStorage.setItem(KEY_DATA_LENGKAP, '1'); } catch (e) { /* abaikan */ }
+}
+
+const photoIdsCache = new WeakMap<object, string[]>();
+function photoIdsOf(item: any): string[] {
+  let ids = photoIdsCache.get(item);
+  if (!ids) {
+    const found: string[] = [];
+    resolvePhotos(item, () => undefined, id => { found.push(id); });
+    ids = found;
+    photoIdsCache.set(item, ids);
+  }
+  return ids;
+}
+
+export interface OfflineReadiness {
+  persen: number;
+  dataLengkap: boolean;
+  fotoTotal: number;
+  fotoSiap: number;
+  fotoGagal: number; // belum terunduh, dicoba lagi otomatis
+  fotoHilang: number; // tidak ada di server, tidak dihitung dalam total
+}
+
+export function getOfflineReadiness(): OfflineReadiness {
+  const ids = new Set<string>();
+  PHOTO_KEYS.forEach(key => data[key].forEach(item => photoIdsOf(item).forEach(id => ids.add(id))));
+  let fotoSiap = 0, fotoGagal = 0, fotoHilang = 0;
+  ids.forEach(id => {
+    if (photoCache.has(id)) fotoSiap++;
+    else if (photoMissing.has(id)) fotoHilang++;
+    else if (photoFailed.has(id)) fotoGagal++;
+  });
+  const fotoTotal = ids.size - fotoHilang;
+  // Data 10%, foto 90%. Jumlah foto baru pasti setelah semua data dimuat.
+  const persen = !dataLengkap
+    ? Math.floor((collFromServer.size / COLL_KEYS.length) * 10)
+    : fotoTotal === 0 ? 100 : 10 + Math.floor((fotoSiap / fotoTotal) * 90);
+  return { persen, dataLengkap, fotoTotal, fotoSiap, fotoGagal, fotoHilang };
 }
 
 // Ganti penanda fotoref:<id> dengan isi fotonya (yang belum dimuat akan dimuat di latar belakang).
@@ -322,7 +390,7 @@ function listenCollection(db: Firestore, key: CollKey): void {
       data[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     }
     markFirst(key);
-    if (fromServer) migrateLegacyCollection(db, key);
+    if (fromServer) { markFromServer(key); migrateLegacyCollection(db, key); }
     emit();
   }, err => {
     console.warn(`[Store] Listener ${COLLECTIONS[key]} terhenti, dicoba lagi 1 menit lagi:`, err);

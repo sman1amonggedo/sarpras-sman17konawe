@@ -943,15 +943,16 @@ export default function App() {
       <main className="flex-1 flex flex-col h-full overflow-hidden">
         
         {/* Top Header Row */}
-        <header className="h-16 bg-white border-b border-slate-100 flex items-center justify-between px-6 shrink-0 relative z-30">
-          <div className="flex items-center gap-3">
+        {/* Di HP/tablet jadi dua baris, supaya status offline dan semua tombol tidak terpotong di luar layar */}
+        <header className="xl:h-16 bg-white border-b border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-2 xl:gap-4 px-4 py-2 md:px-6 xl:py-0 shrink-0 relative z-30">
+          <div className="flex items-center gap-2 md:gap-3 min-w-0">
             <button
               onClick={() => setIsMobileMenuOpen(true)}
-              className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 lg:hidden cursor-pointer"
+              className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 lg:hidden cursor-pointer shrink-0"
             >
               <Menu size={20} />
             </button>
-            <div className="font-extrabold text-sm md:text-base text-slate-800 uppercase tracking-wide">
+            <div className="font-extrabold text-xs md:text-base text-slate-800 uppercase tracking-wide min-w-0 flex-1 line-clamp-2">
               {activeTab === 'dashboard' ? 'Dasbor Utama' :
                activeTab === 'aset' ? 'Manajemen Aset Tetap' :
                activeTab === 'peminjaman' ? 'Sirkulasi Peminjaman' :
@@ -960,17 +961,18 @@ export default function App() {
                activeTab === 'dokumen_sarpras' ? 'Dokumen Standar Sarpras (Permendagri 47/2021)' :
                activeTab === 'laporan' ? 'Pelaporan Legal & KIB' : 'Konfigurasi Sistem'}
             </div>
+            <div className="xl:hidden shrink-0"><SyncStatusBadge /></div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 xl:gap-3 min-w-0 xl:shrink-0">
             {/* Operator Switcher Dropdown */}
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-slate-700 shadow-2xs">
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-slate-700 shadow-2xs min-w-0 flex-1 xl:flex-none">
               <UserCheck size={14} className="text-indigo-600 shrink-0" />
               <span className="text-[10px] font-extrabold text-slate-400 hidden lg:inline">Petugas:</span>
               <select
                 value={activeOperator}
                 onChange={(e) => handleSelectOperator(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer py-1"
+                className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer py-1 min-w-0 w-full xl:w-auto truncate"
                 title="Pilih Operator / Petugas Sarpras Aktif"
               >
                 {AUTHORIZED_USERS.map((user) => (
@@ -982,7 +984,7 @@ export default function App() {
             </div>
 
             {/* Status Sinkronisasi Offline/Online - terlihat di semua tab */}
-            <SyncStatusBadge />
+            <div className="hidden xl:block"><SyncStatusBadge /></div>
 
             {/* Quick Refresh Icon */}
             <button
@@ -1024,7 +1026,7 @@ export default function App() {
               title={userRole === 'admin' ? "Mode Admin Aktif. Klik untuk keluar." : "Mode Operator (Tanpa Login). Klik untuk masuk sebagai Admin."}
             >
               {userRole === 'admin' ? <ShieldAlert size={14} className="text-emerald-500 animate-pulse" /> : <Lock size={14} className="text-slate-400" />}
-              <span>
+              <span className="whitespace-nowrap">
                 {userRole === 'admin' ? 'Admin: Aktif' : 'Masuk Admin'}
               </span>
             </button>
