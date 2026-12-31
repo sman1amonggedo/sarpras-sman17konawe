@@ -146,6 +146,9 @@ export default function SettingsTab({ pengaturan, onSave, onNavigateToTab }: Set
     reader.onload = async (event) => {
       try {
         const content = event.target?.result as string;
+        const tgl = /"timestamp"\s*:\s*"([^"]+)"/.exec(content.slice(0, 400))?.[1];
+        const kapan = tgl ? new Date(tgl).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' }) : 'tidak diketahui';
+        if (!confirm(`Pulihkan cadangan tanggal ${kapan}?\n\nData dengan kode yang sama akan DITIMPA isi cadangan, di semua perangkat. Perubahan setelah tanggal itu pada data tersebut hilang.`)) return;
         const res = await api.importBackupData(content);
         setBackupNotice(res);
         if (res.success) {

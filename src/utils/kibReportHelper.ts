@@ -633,6 +633,12 @@ export function getKibConfig(kibType: string): KibTableConfig {
   }
 }
 
+/** Kolom "Judul / Pencipta / Penerbit": untuk buku dari isian formulir, selain buku cukup jenisnya. */
+const isiBuku = (a: Aset): string => {
+  if (a.jenisAsetLainnya && !/buku/i.test(a.jenisAsetLainnya)) return a.jenisAsetLainnya;
+  return [a.judulBuku || a.nama, a.pengarangBuku, a.penerbitBuku].filter(v => v && v.trim() !== '-').join(' / ') || '-';
+};
+
 export function formatAsetKibRow(a: Aset, idx: number, kibType: string, isForPdf: boolean = true): string[] {
   const hargaSatuan = Number(a.hargaPerolehan) || 0;
   const totalHarga = hargaSatuan * (Number(a.jumlah) || 1);
@@ -691,7 +697,7 @@ export function formatAsetKibRow(a: Aset, idx: number, kibType: string, isForPdf
         a.kondisiBangunanTingkat || 'Tidak Bertingkat',
         a.konstruksiBeton || 'Beton',
         a.luasLantaiM2 ? `${a.luasLantaiM2} m²` : '-',
-        a.lokasiGedung || 'Jl. Poros Amonggedo, Kec. Amonggedo',
+        a.lokasiGedung || '-',
         a.nomorDokumenGedung || '-',
         a.luasTanahM2 ? `${a.luasTanahM2} m²` : '-',
         a.statusTanahGedung || 'Milik Pemprov Sultra',
@@ -725,9 +731,9 @@ export function formatAsetKibRow(a: Aset, idx: number, kibType: string, isForPdf
         a.kodeBarangBmd || a.id,
         a.nama || '-',
         regNo,
-        a.judulBuku ? `${a.judulBuku}${a.penerbitBuku ? ' / ' + a.penerbitBuku : ''}` : (a.jenisAsetLainnya || '-'),
+        isiBuku(a),
         a.asalDaerahKesenian ? `${a.asalDaerahKesenian} / ${a.bahanKesenian || '-'}` : '-',
-        a.jenisAsetLainnya || '-',
+        /Hewan|Tumbuhan|Tanaman/.test(a.jenisAsetLainnya || '') ? (a.jenisAsetLainnya as string) : '-',
         `${a.jumlah} ${a.satuan || 'Eks'}`,
         String(a.tahunPerolehan || '-'),
         a.sumberDana || 'BOS Reguler',
@@ -742,7 +748,7 @@ export function formatAsetKibRow(a: Aset, idx: number, kibType: string, isForPdf
         String(idx + 1),
         a.nama || '-',
         a.konstruksiKdp || 'Tidak Bertingkat',
-        'Beton',
+        (a as any).beton || a.konstruksiBeton || 'Beton',
         a.luasKdpM2 ? `${a.luasKdpM2} m²` : '-',
         a.lokasiKdp || 'Kompleks SMA Negeri 17 Konawe',
         '-',

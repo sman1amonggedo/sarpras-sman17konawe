@@ -12,6 +12,10 @@ import LaporanTab from './components/LaporanTab';
 import SettingsTab from './components/SettingsTab';
 import DokumenSarprasHub from './components/documents/DokumenSarprasHub';
 import MasterRuangManager from './components/MasterRuangManager';
+import { localDate } from './utils/localDate';
+import { tahunIni } from './utils/periode';
+import { golonganKib } from './utils/kib';
+import { urutanId } from './utils/asetKolom';
 import QRScanner from './components/QRScanner';
 import SyncStatusBadge from './components/SyncStatusBadge';
 import { getPendingSyncCount } from './syncQueue';
@@ -525,7 +529,14 @@ export default function App() {
     loadAllData(false);
   };
 
-  const handleMoveBhpToAset = async (bhpItem: BarangHabisPakai, asetData: Aset) => {
+  const handleMoveBhpToAset = async (bhpItem: BarangHabisPakai, asetBaru: Aset) => {
+    const semua = api.getSnapshot().asets;
+    const urut = Math.max(semua.length, ...semua.map(a => urutanId(a.id))) + 1;
+    const asetData: Aset = {
+      ...asetBaru,
+      id: `${golonganKib(asetBaru.kategori) === 'E' ? 'ATL' : 'SAR'}-${tahunIni()}-${String(urut).padStart(4, '0')}`,
+      tanggalRegister: localDate()
+    };
     const updatedAsets = await api.saveAset(asetData);
     setAsets(updatedAsets);
 
@@ -622,8 +633,15 @@ export default function App() {
   };
 
   const handleSaveMasterRuang = async (ruang: MasterRuang) => {
+    const namaLama = masterRuangs.find(r => r.id === ruang.id)?.nama;
     const updated = await api.saveMasterRuang(ruang, activeOperator);
     setMasterRuangs(updated);
+    if (namaLama && namaLama !== ruang.nama) {
+      const isi = api.getSnapshot().asets.filter(a => a.ruangLokasi === namaLama);
+      if (isi.length > 0 && confirm(`Nama ruangan diubah dari "${namaLama}" menjadi "${ruang.nama}".\n\nUbah juga lokasi ${isi.length} data aset di ruangan ini? (disarankan OK, supaya KIR tidak kosong)`)) {
+        setAsets(await api.saveMultipleAsets(isi.map(a => ({ ...a, ruangLokasi: ruang.nama as Aset['ruangLokasi'] }))));
+      }
+    }
     const newLogs = api.getAuditLogs();
     setAuditLogs(newLogs);
     alert(`✓ Data Master Ruangan "${ruang.nama}" berhasil disimpan!`);

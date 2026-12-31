@@ -542,7 +542,7 @@ export default function QRScanner({
                             <span className="text-slate-400 block font-normal text-[10px]">Tahun Perolehan</span>
                             <span className="text-slate-800 font-bold flex items-center gap-1">
                               <Calendar size={12} className="text-slate-400" />
-                              {matchedAset.tahunPerolehan || '2024'}
+                              {matchedAset.tahunPerolehan || '-'}
                             </span>
                           </div>
                         </div>

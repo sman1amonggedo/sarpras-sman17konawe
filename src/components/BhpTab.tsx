@@ -176,7 +176,7 @@ export default function BhpTab({
     setIsMovingBhpToAset(true);
     try {
       const newAset: Aset = {
-        id: `PINDAH-BHP-${Date.now()}`,
+        id: '', // nomor resmi dibuat saat disimpan (App)
         nama: selectedBhpForMove.nama,
         merek: selectedBhpForMove.merek || '',
         kategori: moveToAsetForm.kategori,

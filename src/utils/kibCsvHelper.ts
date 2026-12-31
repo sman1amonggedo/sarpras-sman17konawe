@@ -1,3 +1,4 @@
+import { urutanId } from './asetKolom';
 import { Aset, PengaturanSekolah, KategoriAset, KondisiAset } from '../types';
 import { localDate } from './localDate';
 
@@ -697,9 +698,7 @@ export function processImportedKibRows(
 
   // Hitung max ID
   let currentMaxIdNum = existingAsets.reduce((max, a) => {
-    const parts = (a.id || '').split('-');
-    const num = parseInt(parts[parts.length - 1] || '0', 10);
-    return !isNaN(num) && num > max ? num : max;
+    return Math.max(max, urutanId(a.id)); // angka waktu / nomor seri tidak dihitung, supaya nomor tidak meloncat
   }, 0);
 
   // Hitung max Register / NUP
@@ -800,7 +799,7 @@ export function processImportedKibRows(
       baseAset.luasTanahM2 = parseNum(rowObj.luasTanahM2 || rowObj.luasM2, 1000);
       baseAset.luasM2 = baseAset.luasTanahM2;
       baseAset.hakTanah = rowObj.hakTanah || 'Hak Pakai';
-      baseAset.nomorSertifikatTanah = rowObj.nomorSertifikatTanah || rowObj.nomorSertifikat || `HP-DIKBUD/${yr}/${String(currentMaxIdNum).padStart(4, '0')}`;
+      baseAset.nomorSertifikatTanah = rowObj.nomorSertifikatTanah || rowObj.nomorSertifikat || '-';
       baseAset.nomorSertifikat = baseAset.nomorSertifikatTanah;
       baseAset.tanggalSertifikatTanah = rowObj.tanggalSertifikatTanah || rowObj.tanggalSertifikat || '-';
       baseAset.tanggalSertifikat = baseAset.tanggalSertifikatTanah;
@@ -831,7 +830,7 @@ export function processImportedKibRows(
       baseAset.statusTanahGedung = rowObj.statusTanahGedung || 'Tanah Hak Pakai Pemerintah Daerah';
       baseAset.kodeTanahKibA = rowObj.kodeTanahKibA || rowObj.kodeTanahGedung || '';
       baseAset.kodeTanahGedung = baseAset.kodeTanahKibA;
-      baseAset.nomorDokumenGedung = rowObj.nomorDokumenGedung || `IMB-GDG/${yr}/${String(currentMaxIdNum).padStart(4, '0')}`;
+      baseAset.nomorDokumenGedung = rowObj.nomorDokumenGedung || '-';
       baseAset.tanggalDokumenGedung = rowObj.tanggalDokumenGedung || '-';
     }
 
@@ -841,7 +840,7 @@ export function processImportedKibRows(
       baseAset.panjangM = parseNum(rowObj.panjangM || rowObj.panjangMeter, 50);
       baseAset.lebarM = parseNum(rowObj.lebarM || rowObj.lebarMeter, 4);
       baseAset.statusTanahJaringan = rowObj.statusTanahJaringan || 'Tanah Hak Pakai Sekolah';
-      baseAset.nomorDokumenJaringan = rowObj.nomorDokumenJaringan || rowObj.nomorDokumenJalan || `BAST-JAL/${yr}/${String(currentMaxIdNum).padStart(4, '0')}`;
+      baseAset.nomorDokumenJaringan = rowObj.nomorDokumenJaringan || rowObj.nomorDokumenJalan || '-';
       baseAset.nomorDokumenJalan = baseAset.nomorDokumenJaringan;
     }
 

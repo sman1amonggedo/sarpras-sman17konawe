@@ -100,6 +100,11 @@ export default function PeminjamanTab({
     e.preventDefault();
     if (!newLoan.id || !newLoan.asetId || !newLoan.namaPeminjam || !newLoan.namaAset) return;
 
+    if (newLoan.tanggalPinjam && newLoan.tanggalTargetKembali && newLoan.tanggalTargetKembali < newLoan.tanggalPinjam) {
+      alert('Target tanggal kembali tidak boleh sebelum tanggal pinjam.');
+      return;
+    }
+
     const finalJumlahPinjam = typeof newLoan.jumlahPinjam === 'string' ? parseInt(newLoan.jumlahPinjam) || 1 : newLoan.jumlahPinjam || 1;
 
     // Verifikasi stok riil tersedia (memperhitungkan pinjaman aktif lain)

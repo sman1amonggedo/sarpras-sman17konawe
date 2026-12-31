@@ -505,6 +505,7 @@ export const api = {
       bhp: snapshot.bhp,
       pengambilanBhp: snapshot.pengambilanBhp,
       penambahanBhp: snapshot.penambahanBhp,
+      keluhan: snapshot.keluhan,
       pengaturan: snapshot.pengaturan,
       masterRuangs: this.getMasterRuangs(),
       auditLogs: this.getAuditLogs()
@@ -529,6 +530,7 @@ export const api = {
         ['bhp', data.bhp],
         ['pengambilanBhp', data.pengambilanBhp],
         ['penambahanBhp', data.penambahanBhp],
+        ['keluhan', data.keluhan],
         ['auditLogs', data.auditLogs]
       ];
       const writes: Promise<boolean>[] = [];

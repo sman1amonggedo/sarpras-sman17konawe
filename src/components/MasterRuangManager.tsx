@@ -61,7 +61,7 @@ export default function MasterRuangManager({
   const handleOpenAdd = () => {
     const maxSeq = masterRuangs.reduce((max, r) => {
       const num = parseInt(r.id.replace(/\D/g, '') || '0', 10);
-      return !isNaN(num) && num > max ? num : max;
+      return !isNaN(num) && num > max && num < 10000 ? num : max; // ID tambah-cepat berangka waktu tidak dihitung
     }, 0);
     const nextId = `RNG-${String(Math.max(masterRuangs.length + 1, maxSeq + 1)).padStart(2, '0')}`;
     setCurrentRuang({
@@ -70,8 +70,8 @@ export default function MasterRuangManager({
       kategori: 'Ruang Pembelajaran',
       penanggungJawab: '',
       nipPj: '',
-      idGedungKibC: kibCGedungs[0]?.id || '',
-      namaGedungKibC: kibCGedungs[0]?.nama || '',
+      idGedungKibC: '',
+      namaGedungKibC: '',
       lantai: 'Lantai 1',
       kapasitas: 36,
       luasM2: undefined,
@@ -89,6 +89,12 @@ export default function MasterRuangManager({
     e.preventDefault();
     if (!currentRuang.nama || !currentRuang.nama.trim()) {
       alert('Nama ruangan tidak boleh kosong.');
+      return;
+    }
+    const namaBaru = currentRuang.nama.trim().toLowerCase();
+    const kembar = masterRuangs.find(r => r.id !== currentRuang.id && (r.nama || '').trim().toLowerCase() === namaBaru);
+    if (kembar) {
+      alert(`Ruangan "${kembar.nama}" sudah ada (${kembar.id}). Pakai nama lain, atau ubah ruangan yang sudah ada.`);
       return;
     }
 
@@ -119,6 +125,13 @@ export default function MasterRuangManager({
   };
 
   const handleDeleteConfirm = async (id: string) => {
+    const ruang = masterRuangs.find(r => r.id === id);
+    const isi = asets.filter(a => a.ruangLokasi === ruang?.nama && a.kondisi !== 'Dihapuskan').length;
+    if (isi > 0) {
+      setConfirmDeleteId(null);
+      alert(`Ruangan "${ruang?.nama}" masih berisi ${isi} data aset. Pindahkan dulu asetnya ke ruangan lain, baru hapus ruangan ini.`);
+      return;
+    }
     try {
       await onDeleteRuang(id);
       setConfirmDeleteId(null);

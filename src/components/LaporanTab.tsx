@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { FileText, Printer, FileSpreadsheet, Download, Info, CheckCircle, Database, Calendar, Trash2, Archive, Plus, RotateCcw, AlertTriangle, Eye, Check, ShieldCheck, UserCheck, Search, History, Filter, X, BookOpen, Building2, Layers, MapPin } from 'lucide-react';
 
 import { SULTRA_LOGO_BASE64, SCHOOL_LOGO_BASE64 } from '../assets/logoBase64';
+import { asetUntukLaporan } from '../utils/asetKolom';
 import { getKibConfig, formatAsetKibRow, getKirConfig, formatKirRow } from '../utils/kibReportHelper';
 import BlankoKibDoc from './documents/BlankoKibDoc';
 import { localDate } from '../utils/localDate';
@@ -113,10 +114,10 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
   const [filterAction, setFilterAction] = useState<string>('Semua');
   const [searchAuditQuery, setSearchAuditQuery] = useState<string>('');
   
-  const [selectedRuang, setSelectedRuang] = useState<string>('Ruang Kelas');
-  const [kodeRuangan, setKodeRuangan] = useState<string>('KLS-01');
-  const [penanggungJawabRuang, setPenanggungJawabRuang] = useState<string>('Nursamsi Muslim Widuri, S.Pd.');
-  const [nipPenanggungJawab, setNipPenanggungJawab] = useState<string>('198708012025211059');
+  const [selectedRuang, setSelectedRuang] = useState<string>(() => masterRuangs?.[0]?.nama || 'Ruang Kelas');
+  const [kodeRuangan, setKodeRuangan] = useState<string>('');
+  const [penanggungJawabRuang, setPenanggungJawabRuang] = useState<string>('');
+  const [nipPenanggungJawab, setNipPenanggungJawab] = useState<string>('');
   const [kirOrientation, setKirOrientation] = useState<'portrait' | 'landscape'>('portrait');
   const [kirPaperType, setKirPaperType] = useState<'F4' | 'A4'>('F4');
 
@@ -129,6 +130,11 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
     return fromAsets.length > 0 ? fromAsets : ['Ruang Kelas', 'Laboratorium Komputer', 'Ruang Guru', 'Perpustakaan'];
   }, [masterRuangs, asets]);
 
+  // Ruangan terpilih harus selalu yang tampil di daftar (dulu bisa tercetak "Ruang Kelas" padahal layar menunjukkan ruang lain)
+  useEffect(() => {
+    if (availableRuangNames.length > 0 && !availableRuangNames.includes(selectedRuang)) setSelectedRuang(availableRuangNames[0]);
+  }, [availableRuangNames, selectedRuang]);
+
   const activeMasterRuang = masterRuangs?.find(r => r.nama === selectedRuang);
   const relatedGedungKibC = activeMasterRuang?.idGedungKibC 
     ? asets.find(a => a.id === activeMasterRuang.idGedungKibC) 
@@ -137,8 +143,9 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
   useEffect(() => {
     if (activeMasterRuang) {
       if (activeMasterRuang.id) setKodeRuangan(activeMasterRuang.id);
-      if (activeMasterRuang.penanggungJawab) setPenanggungJawabRuang(activeMasterRuang.penanggungJawab);
-      if (activeMasterRuang.nipPj) setNipPenanggungJawab(activeMasterRuang.nipPj);
+      // Ikut ruangan terpilih, termasuk saat kosong - jangan membawa nama/NIP ruangan sebelumnya
+      setPenanggungJawabRuang(activeMasterRuang.penanggungJawab || '');
+      setNipPenanggungJawab(activeMasterRuang.nipPj || '');
     }
   }, [selectedRuang, activeMasterRuang]);
 
@@ -255,12 +262,12 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
     const kibConf = getKibConfig(selectedKibType);
     const headers = kibConf.csvHeaders;
     const rows = kibAsets.map((a, idx) => {
-      const rowData = formatAsetKibRow(a, idx, selectedKibType, false);
+      const rowData = formatAsetKibRow(asetUntukLaporan(a, asets), idx, selectedKibType, false);
       return rowData.map(val => `"${(val || '').replace(/"/g, '""')}"`);
     });
 
     const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const encodedUri = encodeURI(csvContent).replace(/#/g, '%23'); // tanpa ini isi terpotong di tanda #
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
     const rangeLabel = kibStartDate || kibEndDate ? `_${kibStartDate || 'Awal'}_sd_${kibEndDate || 'Akhir'}` : '';
@@ -274,12 +281,12 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
     const kirConf = getKirConfig('landscape', kirPaperType);
     const headers = kirConf.csvHeaders;
     const rows = roomAsets.map((a, idx) => {
-      const rowData = formatKirRow(a, idx, false, false);
+      const rowData = formatKirRow(a && asetUntukLaporan(a, asets), idx, false, false);
       return rowData.map(val => `"${(val || '').replace(/"/g, '""')}"`);
     });
 
     const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const encodedUri = encodeURI(csvContent).replace(/#/g, '%23'); // tanpa ini isi terpotong di tanda #
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
     link.setAttribute('download', `KIR_${selectedRuang.replace(/\s+/g, '_')}_${(pengaturan.namaSekolah || 'SMA_Negeri_17_Konawe').replace(/\s+/g, '_')}_Permendagri47_${localDate()}.csv`);
@@ -339,7 +346,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
         `"${(`${a.merek || '-'}${a.spesifikasi ? ' / ' + a.spesifikasi : ''}`).replace(/"/g, '""')}"`,
         a.jumlah,
         `"${a.satuan}"`,
-        a.tahunPerolehan,
+        a.tahunPerolehan || '-',
         `"${(a.nomorBuktiPerolehan || 'BAST / Faktur').replace(/"/g, '""')}"`,
         `"${(a.sumberDana || 'BOS Reguler').replace(/"/g, '""')}"`,
         `"${a.kondisi}"`,
@@ -350,7 +357,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
     });
 
     const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const encodedUri = encodeURI(csvContent).replace(/#/g, '%23'); // tanpa ini isi terpotong di tanda #
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
     link.setAttribute('download', `Buku_Induk_Barang_Inventaris_BIBI_${(pengaturan.namaSekolah || 'SMA_Negeri_17_Konawe').replace(/\s+/g, '_')}_${localDate()}.csv`);
@@ -516,7 +523,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
           `${aset.merek || '-'}${aset.spesifikasi ? ' / ' + aset.spesifikasi : ''}`,
           aset.jumlah,
           aset.satuan,
-          aset.tahunPerolehan,
+          aset.tahunPerolehan || '-',
           aset.nomorBuktiPerolehan || 'BAST / Faktur',
           aset.sumberDana || 'BOS Reguler',
           kondisiCode,
@@ -732,7 +739,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
 
       // 4. Table data per KIB Configuration (Permendagri 47/2021)
       const tableRows = kibAsets.map((aset, idx) => {
-        return formatAsetKibRow(aset, idx, selectedKibType, true);
+        return formatAsetKibRow(asetUntukLaporan(aset, asets), idx, selectedKibType, true);
       });
 
       const colCount = kibConf.pdfHeaders[0].length;
@@ -947,7 +954,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
           );
         } else {
           tableRows = roomAsets.map((aset, idx) => 
-            formatKirRow(aset, idx, true, false)
+            formatKirRow(aset && asetUntukLaporan(aset, asets), idx, true, false)
           );
         }
 
@@ -1106,7 +1113,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
         );
       } else {
         tableRows = roomAsets.map((aset, idx) => 
-          formatKirRow(aset, idx, true, false)
+          formatKirRow(aset && asetUntukLaporan(aset, asets), idx, true, false)
         );
       }
 
@@ -1223,7 +1230,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
         `${aset.jumlah} ${aset.satuan}`,
         aset.kondisi,
         aset.sumberDana,
-        aset.tahunPerolehan
+        aset.tahunPerolehan || '-'
       ]);
 
       autoTable(doc, {
@@ -1396,7 +1403,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
     ]);
 
     const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const encodedUri = encodeURI(csvContent).replace(/#/g, '%23'); // tanpa ini isi terpotong di tanda #
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
     link.setAttribute('download', `Audit_Trail_Sarpras_${localDate()}.csv`);
@@ -2285,7 +2292,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
                                 </td>
                                 <td className="border border-slate-200 py-1.5 px-1 text-center font-bold">{aset.jumlah}</td>
                                 <td className="border border-slate-200 py-1.5 px-1 text-center text-slate-600">{aset.satuan}</td>
-                                <td className="border border-slate-200 py-1.5 px-1 text-center font-sans">{aset.tahunPerolehan}</td>
+                                <td className="border border-slate-200 py-1.5 px-1 text-center font-sans">{aset.tahunPerolehan || '-'}</td>
                                 <td className="border border-slate-200 py-1.5 px-2 text-slate-700">{aset.nomorBuktiPerolehan || 'BAST / Faktur'}</td>
                                 <td className="border border-slate-200 py-1.5 px-2 text-slate-700">{aset.sumberDana || 'BOS Reguler'}</td>
                                 <td className="border border-slate-200 py-1.5 px-1 text-center font-bold">
@@ -2601,7 +2608,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
                             <tbody className="divide-y divide-slate-200">
                               {kibAsets.length > 0 ? (
                                 kibAsets.map((a, i) => {
-                                  const rowCells = formatAsetKibRow(a, i, selectedKibType, true);
+                                  const rowCells = formatAsetKibRow(asetUntukLaporan(a, asets), i, selectedKibType, true);
                                   return (
                                     <tr key={a.id} className={i % 2 === 0 ? 'bg-white hover:bg-slate-50' : 'bg-slate-50/60 hover:bg-slate-100/70'}>
                                       {rowCells.map((cell, cIdx) => (

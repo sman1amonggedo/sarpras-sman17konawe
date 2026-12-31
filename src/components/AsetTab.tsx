@@ -1,4 +1,5 @@
 import { tahunIni } from '../utils/periode';
+import { samakanKolomKib, kolomDariFormulir } from '../utils/asetKolom';
 import React, { useState, useRef, useEffect } from 'react';
 import { Aset, KategoriAset, KondisiAset, StandardRuang, LogPemusnahan, LogPemeliharaan, PengaturanSekolah, MasterRuang } from '../types';
 import { searchMasterKodeBmd, MasterKodeBmd } from '../data/masterKodeBmd';
@@ -525,16 +526,12 @@ export default function AsetTab({
 
     if (kibId === 'A') {
       baseResult.ruangLokasi = 'Lahan Sekolah / Area Terbuka';
-      baseResult.luasM2 = 10000;
-      baseResult.luasTanahM2 = 10000;
+      // Luas, nomor & tanggal dokumen sengaja kosong: diisi sesuai dokumen asli, jangan angka karangan
       baseResult.hakTanah = 'Hak Pakai';
-      baseResult.nomorSertifikat = `HP-DIKBUD/${yr}/${paddingId}`;
-      baseResult.nomorSertifikatTanah = `HP-DIKBUD/${yr}/${paddingId}`;
-      baseResult.tanggalSertifikat = localDate();
-      baseResult.tanggalSertifikatTanah = localDate();
-      baseResult.letakAlamat = pengaturanSekolah.alamat || 'Kec. Routa, Kab. Konawe, Sulawesi Tenggara';
-      baseResult.letakAlamatTanah = pengaturanSekolah.alamat || 'Kec. Routa, Kab. Konawe, Sulawesi Tenggara';
-      baseResult.penggunaanTanah = 'Bangunan Sekolah & Fasilitas Pembelajaran';
+      baseResult.nomorSertifikat = '-';
+      baseResult.tanggalSertifikat = '';
+      baseResult.letakAlamat = pengaturanSekolah.alamat || '';
+      baseResult.penggunaan = 'Bangunan Sekolah & Fasilitas Pembelajaran';
       baseResult.asalUsulTanah = 'Pemerintah Provinsi Sulawesi Tenggara';
     } else if (kibId === 'C') {
       baseResult.ruangLokasi = 'Kompleks Gedung Sekolah';
@@ -544,39 +541,48 @@ export default function AsetTab({
       baseResult.konstruksiBeton = 'Beton';
       baseResult.bertingkat = 'Tidak Bertingkat';
       baseResult.kondisiBangunanTingkat = 'Tidak Bertingkat';
-      baseResult.luasLantaiM2 = 72;
-      baseResult.nomorDokumenGedung = `IMB-GDG/${yr}/${paddingId}`;
+      baseResult.nomorDokumenGedung = '-';
       baseResult.tanggalDokumenGedung = ''; // diisi tanggal dokumen sebenarnya, bukan hari ini
       baseResult.statusTanahGedung = 'Tanah Hak Pakai Pemerintah Daerah';
       baseResult.kodeTanahKibA = defaultLandCode;
       baseResult.kodeTanahGedung = defaultLandCode;
     } else if (kibId === 'D') {
       baseResult.ruangLokasi = 'Lingkungan Sekolah';
-      baseResult.nomorDokumenJalan = `BAST-JAL/${yr}/${paddingId}`;
-      baseResult.tanggalDokumenJalan = localDate();
-      baseResult.konstruksiJalan = 'Paving Block / Beton';
-      baseResult.panjangM = 50;
-      baseResult.lebarM = 4;
-      baseResult.luasM2 = 200;
-      baseResult.statusTanahJalan = 'Tanah Hak Pakai Sekolah';
+      baseResult.nomorDokumenJalan = '-';
+      baseResult.konstruksiJaringan = 'Paving Block / Beton';
+      baseResult.letakAlamat = pengaturanSekolah.alamat || '';
+      baseResult.statusTanahGedung = 'Tanah Hak Pakai Sekolah';
     } else if (kibId === 'E') {
       baseResult.ruangLokasi = 'Ruang Perpustakaan';
       baseResult.satuan = 'Eksemplar';
-      baseResult.spesifikasiBuku = 'Penerbit Kemendikbudristek';
-      baseResult.asalUsulBuku = 'Pengadaan BOS';
+      baseResult.jenisAsetLainnya = 'Buku/Perpustakaan';
     } else if (kibId === 'F') {
       baseResult.ruangLokasi = 'Area Konstruksi';
-      baseResult.bangunanRencana = 'Permanen Bertingkat';
-      baseResult.luasM2 = 144;
-      baseResult.nomorSpk = `SPK-KDP/${yr}/${paddingId}`;
-      baseResult.tanggalMulaiPembangunan = localDate();
-      baseResult.namaKontraktor = 'CV. Pelaksana Konstruksi';
-      baseResult.nilaiKontrak = 0;
+      baseResult.persentaseFisikKdp = 0;
     } else {
       baseResult.ruangLokasi = availableSpaces[0] || 'Ruang Kelas';
     }
 
     return baseResult;
+  };
+
+  // Ganti golongan KIB di formulir. Untuk aset baru, isian bawaan KIB lama yang belum disentuh
+  // (lokasi, satuan, dst.) dibuang dulu supaya tidak terbawa ke KIB baru.
+  const gantiKib = (prev: (Partial<Aset> & Record<string, any>) | null, kibId: 'A' | 'B' | 'C' | 'D' | 'E' | 'F'): Partial<Aset> & Record<string, any> => {
+    const smart = generateSmartAsetDefaults(kibId, asets, pengaturan, spaces);
+    const lama: Record<string, any> = { ...(prev || {}) };
+    if (editOriginalId) return { ...smart, ...samakanKolomKib(lama), kategori: smart.kategori };
+    const bawaanLama = generateSmartAsetDefaults(getActiveKib(lama.kategori), asets, pengaturan, spaces);
+    for (const k of Object.keys(lama)) if (lama[k] === bawaanLama[k]) delete lama[k];
+    return {
+      ...smart,
+      ...lama,
+      id: smart.id,
+      nomorRegister: smart.nomorRegister,
+      nomorRegisterBmd: smart.nomorRegister,
+      kodeBarangBmd: smart.kodeBarangBmd,
+      kategori: smart.kategori
+    };
   };
 
   // Cari nomor register berikutnya untuk kode BMD tertentu (per jenis barang resmi, bukan per-KIB saja)
@@ -595,12 +601,11 @@ export default function AsetTab({
     const targetKibId = getActiveKib(suggestion.kategori);
     const nextRegister = getNextRegisterForKode(suggestion.kode);
     setCurrentAset(prev => ({
-      ...prev,
+      ...(prev && getActiveKib(prev.kategori) !== targetKibId ? gantiKib(prev, targetKibId) : prev),
       kategori: suggestion.kategori,
       kodeBarangBmd: suggestion.kode,
       nomorRegister: nextRegister,
       nomorRegisterBmd: nextRegister,
-      satuan: prev?.satuan || (targetKibId === 'A' ? 'Bidang' : targetKibId === 'C' ? 'Unit Gedung' : 'Unit'),
     }));
     setShowBmdSuggestions(false);
     setBmdSuggestions([]);
@@ -918,9 +923,10 @@ export default function AsetTab({
     const smart = generateSmartAsetDefaults(kibId, asets, pengaturan, spaces);
 
     // Merge existing aset with smart defaults so any legacy / missing fields get safely populated
-    const mergedAset: Aset = {
+    // Hanya kolom KIB-nya sendiri yang dilengkapi; dokumen & ukuran yang belum ada tetap kosong/'-'.
+    const mergedAset: Aset & Record<string, any> = samakanKolomKib({
       ...smart,
-      ...aset,
+      ...samakanKolomKib(aset),
       // Pastikan identitas tidak tertimpa jika sudah ada
       id: aset.id || smart.id || '',
       nomorRegister: aset.nomorRegister || aset.nomorRegisterBmd || smart.nomorRegister || '000001',
@@ -932,45 +938,13 @@ export default function AsetTab({
       jumlah: aset.jumlah !== undefined && aset.jumlah !== null ? aset.jumlah : 1,
       satuan: aset.satuan || smart.satuan || 'Unit',
       sumberDana: aset.sumberDana || smart.sumberDana || 'BOS Reguler',
-      tahunPerolehan: aset.tahunPerolehan || smart.tahunPerolehan || new Date().getFullYear(),
+      tahunPerolehan: aset.tahunPerolehan ?? 0, // 0 = tidak ditulis
       hargaPerolehan: aset.hargaPerolehan !== undefined && aset.hargaPerolehan !== null ? aset.hargaPerolehan : 0,
       kondisi: aset.kondisi || 'Baik',
       ruangLokasi: aset.ruangLokasi || smart.ruangLokasi || spaces[0] || 'Ruang Kelas',
       fotoUrl: aset.fotoUrl || '',
       catatan: aset.catatan || '',
-      // Field KIB C (Gedung & Bangunan)
-      luasLantaiM2: aset.luasLantaiM2 || aset.luasM2 || smart.luasLantaiM2 || 72,
-      statusTanahGedung: aset.statusTanahGedung || smart.statusTanahGedung || 'Tanah Hak Pakai Pemerintah Daerah',
-      nomorDokumenGedung: aset.nomorDokumenGedung || smart.nomorDokumenGedung || `IMB-GDG/${new Date().getFullYear()}/${(aset.id || '0001').replace(/\D/g, '').slice(-4).padStart(4, '0') || '0001'}`,
-      tanggalDokumenGedung: aset.tanggalDokumenGedung || smart.tanggalDokumenGedung || localDate(),
-      kodeTanahKibA: aset.kodeTanahKibA || aset.kodeTanahGedung || smart.kodeTanahKibA || '',
-      kodeTanahGedung: aset.kodeTanahGedung || aset.kodeTanahKibA || smart.kodeTanahGedung || '',
-      // Field KIB A (Tanah)
-      luasTanahM2: aset.luasTanahM2 || aset.luasM2 || smart.luasTanahM2 || 10000,
-      luasM2: aset.luasM2 || aset.luasTanahM2 || smart.luasM2 || 10000,
-      hakTanah: aset.hakTanah || smart.hakTanah || 'Hak Pakai',
-      nomorSertifikatTanah: aset.nomorSertifikatTanah || aset.nomorSertifikat || smart.nomorSertifikatTanah || `HP-DIKBUD/${new Date().getFullYear()}/0001`,
-      nomorSertifikat: aset.nomorSertifikat || aset.nomorSertifikatTanah || smart.nomorSertifikat || `HP-DIKBUD/${new Date().getFullYear()}/0001`,
-      tanggalSertifikat: aset.tanggalSertifikat || smart.tanggalSertifikat || localDate(),
-      tanggalSertifikatTanah: aset.tanggalSertifikatTanah || smart.tanggalSertifikatTanah || localDate(),
-      letakAlamat: aset.letakAlamat || aset.letakAlamatTanah || smart.letakAlamat || pengaturan.alamat || 'Kec. Routa, Kab. Konawe, Sulawesi Tenggara',
-      letakAlamatTanah: aset.letakAlamatTanah || aset.letakAlamat || smart.letakAlamatTanah || pengaturan.alamat || 'Kec. Routa, Kab. Konawe, Sulawesi Tenggara',
-      penggunaanTanah: aset.penggunaanTanah || aset.penggunaan || smart.penggunaanTanah || 'Bangunan Sekolah & Fasilitas Pembelajaran',
-      asalUsulTanah: aset.asalUsulTanah || smart.asalUsulTanah || 'Pemerintah Provinsi Sulawesi Tenggara',
-      // Field KIB D
-      konstruksiJaringan: aset.konstruksiJaringan || smart.konstruksiJaringan || 'Paving Block / Beton',
-      panjangM: aset.panjangM || aset.panjangMeter || smart.panjangM || 50,
-      lebarM: aset.lebarM || aset.lebarMeter || smart.lebarM || 4,
-      nomorDokumenJalan: aset.nomorDokumenJalan || smart.nomorDokumenJalan || `BAST-JAL/${new Date().getFullYear()}/0001`,
-      // Field KIB E
-      jenisAsetLainnya: aset.jenisAsetLainnya || smart.jenisAsetLainnya || 'Buku Perpustakaan',
-      pengarangBuku: aset.pengarangBuku || aset.penciptaKesenian || smart.pengarangBuku || '-',
-      // Field KIB F
-      luasKdpM2: aset.luasKdpM2 || smart.luasKdpM2 || 144,
-      nilaiKontrakPembangunan: aset.nilaiKontrakPembangunan || aset.nilaiKontrakKdp || smart.nilaiKontrakPembangunan || 50000000,
-      persentaseFisikKdp: aset.persentaseFisikKdp !== undefined ? aset.persentaseFisikKdp : (aset.progressFisikPersen !== undefined ? aset.progressFisikPersen : (smart.persentaseFisikKdp ?? 50)),
-      tanggalMulaiPembangunan: aset.tanggalMulaiPembangunan || smart.tanggalMulaiPembangunan || localDate()
-    };
+    });
 
     setCurrentAset(mergedAset);
     setIsCustomSatuanActive(!customSatuans.includes(mergedAset.satuan));
@@ -1037,11 +1011,11 @@ export default function AsetTab({
         try { localStorage.setItem('custom_satuans', JSON.stringify(updated)); } catch (e) { /* daftar satuan opsional */ }
       }
 
-      const finalAset = {
+      const finalAset = kolomDariFormulir({
         ...(currentAset as Aset),
         jumlah: typeof parsedJumlah === 'number' && parsedJumlah > 0 ? parsedJumlah : 1,
-        tahunPerolehan: typeof parsedTahun === 'number' && parsedTahun > 0 ? parsedTahun : new Date().getFullYear()
-      };
+        tahunPerolehan: typeof parsedTahun === 'number' && parsedTahun > 0 ? parsedTahun : 0 // 0 = tidak ditulis (-)
+      });
 
       const isRename = !!editOriginalId && finalAset.id !== editOriginalId;
       // Kode/ID tidak boleh bertabrakan dengan aset lain (dulu: ID sama = diam-diam menimpa aset lain)
@@ -1089,7 +1063,7 @@ export default function AsetTab({
       tanggalPemusnahan: localDate(),
       metode: 'Pemusnahan Fisik',
       alasan: 'Rusak Berat total tidak bisa diperbaiki',
-      noSkPenghapusan: `SK-SARPRAS/${new Date().getFullYear()}/${String(Math.floor(Math.random() * 1000)).padStart(3, '0')}`,
+      noSkPenghapusan: '', // nomor SK asli, diketik petugas
       petugasEksekusi: pengaturan.namaPetugasSarpras || '',
       catatan: ''
     });
@@ -1138,26 +1112,7 @@ export default function AsetTab({
   };
 
   const handleQuickAddWithScan = (field: 'id' | 'serialNumber' = 'id') => {
-    const nextNum = asets.length + 1;
-    const paddingId = String(nextNum).padStart(4, '0');
-    setCurrentAset({
-      id: `SAR-${new Date().getFullYear()}-${paddingId}`,
-      nama: '',
-      merek: '',
-      spesifikasi: '',
-      kategori: 'Sarana (Peralatan Belajar)',
-      ruangLokasi: 'Ruang Kelas',
-      jumlah: 1,
-      satuan: 'Unit',
-      kondisi: 'Baik',
-      sumberDana: 'BOS Reguler',
-      tahunPerolehan: new Date().getFullYear(),
-      hargaPerolehan: 0,
-      fotoUrl: '',
-      catatan: '',
-      tanggalRegister: localDate(),
-      serialNumber: ''
-    });
+    setCurrentAset(generateSmartAsetDefaults('B', asets, pengaturan, spaces));
     setIsCustomSatuanActive(false);
     setIsCustomSumberDanaActive(false);
     setFormErrors({});
@@ -1456,7 +1411,7 @@ export default function AsetTab({
                           ? 'bg-amber-50 text-amber-800 border border-amber-200'
                           : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                       }`}>
-                        {aset.tahunPerolehan} {aset.tahunPerolehan ? labelTahun(aset.tahunPerolehan) : ''}
+                        {aset.tahunPerolehan || '-'} {aset.tahunPerolehan ? labelTahun(aset.tahunPerolehan) : ''}
                       </span></span>
                     </div>
                     {aset.catatan && (
@@ -1619,32 +1574,8 @@ export default function AsetTab({
                         key={kib.id}
                         type="button"
                         onClick={() => {
-                          const isNew = !asets.some(a => a.id === currentAset.id);
-                          const smart = generateSmartAsetDefaults(kib.id, asets, pengaturan, spaces);
-
                           setCurrentAset(prev => {
-                            // Pertahankan input nama, merek, jumlah, harga, foto yang sudah diinput
-                            const next: any = {
-                              ...smart,
-                              ...prev,
-                              kategori: kib.fullCat,
-                              // Jika aset baru atau belum diubah manual secara khusus, gunakan nomor otomatis KIB baru
-                              id: isNew ? smart.id : (prev?.id || smart.id),
-                              nomorRegister: isNew ? smart.nomorRegister : (prev?.nomorRegister || prev?.nomorRegisterBmd || smart.nomorRegister),
-                              nomorRegisterBmd: isNew ? smart.nomorRegister : (prev?.nomorRegisterBmd || prev?.nomorRegister || smart.nomorRegister),
-                              kodeBarangBmd: isNew ? smart.kodeBarangBmd : (prev?.kodeBarangBmd || smart.kodeBarangBmd),
-                              ruangLokasi: prev?.ruangLokasi || smart.ruangLokasi || spaces[0],
-                              nama: prev?.nama || '',
-                              merek: prev?.merek !== undefined ? prev.merek : (kib.id === 'B' ? '-' : ''),
-                              spesifikasi: prev?.spesifikasi || '',
-                              jumlah: prev?.jumlah !== undefined ? prev.jumlah : 1,
-                              hargaPerolehan: prev?.hargaPerolehan ?? 0,
-                              sumberDana: prev?.sumberDana || 'BOS Reguler',
-                              tahunPerolehan: prev?.tahunPerolehan || new Date().getFullYear(),
-                              kondisi: prev?.kondisi || 'Baik',
-                              fotoUrl: prev?.fotoUrl || '',
-                              catatan: prev?.catatan || ''
-                            };
+                            const next: any = gantiKib(prev, kib.id);
                             if (hasAttemptedSubmit) {
                               setFormErrors(validateAsetForm(next, kib.id));
                             }
@@ -2071,9 +2002,9 @@ export default function AsetTab({
                                 }));
                               }}
                               className="text-[10px] text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-0.5 cursor-pointer"
-                              title="Generate Nomor Sertifikat Otomatis"
+                              title="Isi tanda - (belum ada sertifikat)"
                             >
-                              <Wand2 size={10} /> Auto
+                              <Wand2 size={10} /> Belum ada
                             </button>
                           </div>
                           <input
@@ -2471,9 +2402,9 @@ export default function AsetTab({
                                 }));
                               }}
                               className="text-[10px] text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-0.5 cursor-pointer"
-                              title="Generate Nomor Dokumen IMB/PBG Gedung Otomatis"
+                              title="Isi tanda - (belum ada dokumen)"
                             >
-                              <Wand2 size={10} /> Auto
+                              <Wand2 size={10} /> Belum ada
                             </button>
                           </div>
                           <input
@@ -2748,25 +2679,27 @@ export default function AsetTab({
                     <div className="space-y-3">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Konstruksi Jaringan</label>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Konstruksi Jaringan <span className="text-rose-500">*</span></label>
                           <input
                             type="text"
                             value={currentAset.konstruksiJaringan || ''}
                             onChange={(e) => setCurrentAset(prev => ({ ...prev, konstruksiJaringan: e.target.value }))}
-                            className="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none"
+                            className={`w-full text-xs px-3 py-2 bg-white border ${formErrors.konstruksiJaringan ? 'border-rose-500 ring-2 ring-rose-200' : 'border-slate-200'} rounded-lg focus:outline-none`}
                             placeholder="Paving Block, Rabat Beton, Pipa PVC SNI"
                           />
+                          {formErrors.konstruksiJaringan && <p className="text-[10px] text-rose-600 font-semibold mt-1">{formErrors.konstruksiJaringan}</p>}
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Panjang (m)</label>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Panjang (m) <span className="text-rose-500">*</span></label>
                           <input
                             type="number"
                             step="any"
                             value={currentAset.panjangM || ''}
                             onChange={(e) => setCurrentAset(prev => ({ ...prev, panjangM: parseFloat(e.target.value) || 0 }))}
-                            className="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none"
+                            className={`w-full text-xs px-3 py-2 bg-white border ${formErrors.panjangM ? 'border-rose-500 ring-2 ring-rose-200' : 'border-slate-200'} rounded-lg focus:outline-none`}
                             placeholder="Contoh: 150"
                           />
+                          {formErrors.panjangM && <p className="text-[10px] text-rose-600 font-semibold mt-1">{formErrors.panjangM}</p>}
                         </div>
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1">Lebar (m) / Luas (m²)</label>
@@ -2796,14 +2729,15 @@ export default function AsetTab({
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Lokasi / Letak Jaringan</label>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Lokasi / Letak Jaringan <span className="text-rose-500">*</span></label>
                           <input
                             type="text"
                             value={currentAset.lokasiJaringan ?? currentAset.letakAlamat ?? ''}
                             onChange={(e) => setCurrentAset(prev => ({ ...prev, letakAlamat: e.target.value, lokasiJaringan: e.target.value }))}
-                            className="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none"
+                            className={`w-full text-xs px-3 py-2 bg-white border ${formErrors.letakAlamat ? 'border-rose-500 ring-2 ring-rose-200' : 'border-slate-200'} rounded-lg focus:outline-none`}
                             placeholder="Area Halaman Depan & Jalur Lapangan"
                           />
+                          {formErrors.letakAlamat && <p className="text-[10px] text-rose-600 font-semibold mt-1">{formErrors.letakAlamat}</p>}
                         </div>
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1">Status Kepemilikan Tanah Jaringan</label>
@@ -2839,15 +2773,16 @@ export default function AsetTab({
 
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            {currentAset.jenisAsetLainnya === 'Barang Bercorak Kesenian/Kebudayaan' ? 'Pencipta / Seniman' : 'Pengarang Buku'}
+                            {currentAset.jenisAsetLainnya === 'Barang Bercorak Kesenian/Kebudayaan' ? 'Pencipta / Seniman' : 'Pengarang Buku'} <span className="text-rose-500">*</span>
                           </label>
                           <input
                             type="text"
                             value={currentAset.pengarangBuku || currentAset.penciptaSeni || ''}
                             onChange={(e) => setCurrentAset(prev => ({ ...prev, pengarangBuku: e.target.value, penciptaSeni: e.target.value }))}
                             className="w-full text-xs px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none"
-                            placeholder="Nama Pengarang / Seniman"
+                            placeholder="Nama Pengarang / Seniman (isi - jika tidak ada)"
                           />
+                          {formErrors.pengarangBuku && <p className="text-[10px] text-rose-600 font-semibold mt-1">{formErrors.pengarangBuku}</p>}
                         </div>
 
                         <div>
@@ -3977,7 +3912,7 @@ export default function AsetTab({
                     type="text"
                     value={disposalForm.noSkPenghapusan || ''}
                     onChange={(e) => setDisposalForm(prev => ({ ...prev, noSkPenghapusan: e.target.value }))}
-                    placeholder="e.g. SK-SARPRAS/2026/112"
+                    placeholder="Nomor SK yang asli (isi - jika belum terbit)"
                     className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none"
                     required
                   />
