@@ -62,7 +62,11 @@ Tombol **"Code" → "Open in GitHub Copilot app"** di halaman repo GitHub ini. K
 
 ### 2. Google AI Studio (kalau Copilot tidak memungkinkan)
 
-Ada project AI Studio lama yang **masih tersambung dua-arah** ke repo GitHub yang sama (menu
+> **Sejak 12 Desember 2026 repo dipindah ke akun `sman1amonggedo`.** Project AI Studio lama tersambung
+> ke repo di akun lama dan belum pernah diperiksa lagi. Jangan dipakai mengirim kode sebelum terbukti
+> tersambung ke repo yang baru. Pilih opsi 1 atau 3.
+
+Ada project AI Studio lama yang dulu **tersambung dua-arah** ke repo GitHub ini (menu
 "GitHub sync" di AI Studio). **Wajib** ikuti urutan ini:
 
 1. **Klik "Step 1: Pull changes to Google AI Studio" dulu** sebelum minta perubahan apa pun —
@@ -97,7 +101,7 @@ Kalau salinan aplikasi baru (dari AI Studio/Copilot/dll) tidak otomatis tersambu
 pemilik aplikasi bisa menempelkan kunci koneksi itu sendiri di menu
 **Pengaturan → "Override Konfigurasi Firebase (Opsional)"** di aplikasi manapun. Kunci itu
 tersimpan aman terpisah (di catatan pribadi pemilik aplikasi, bukan di repo), atau bisa diambil
-ulang kapan saja dari Firebase Console (console.firebase.google.com → project `sman17konawe` →
+ulang kapan saja dari Firebase Console (console.firebase.google.com → project `esarpras-sman17konawe` →
 Project settings → Your apps) maupun dashboard Vercel (Settings → Environment Variables).
 
 ## Aturan kerja yang disukai pemilik aplikasi (penting diikuti)
@@ -112,7 +116,17 @@ Project settings → Your apps) maupun dashboard Vercel (Settings → Environmen
   strukturnya** (bukan cuma dibuat lalu diasumsikan benar) sebelum dianggap selesai.
 - Jelaskan hasil perbaikan dalam bahasa sederhana, non-teknis, ke pemilik aplikasi.
 
-## Ringkasan perubahan terakhir (sampai 21 September 2026)
+## Yang penting diketahui per 31 Desember 2026
+
+- **Harga aset = harga TOTAL semua unit di baris itu** (`hargaPerolehan`, lihat `src/utils/hargaAset.ts`,
+  commit `17c31dc`). Jangan dikalikan lagi dengan `jumlah`. Harga BHP dan RAB terpisah: itu memang harga satuan.
+- **Opname BMD punya aplikasi sendiri**: e-BMD, repo privat `sman1amonggedo/e-bmd`, project Firebase
+  `ebmd-sman17konawe`. Datanya sudah disalin dan dicocokkan. Menu BMD di e-Sarpras masih ada sampai pemilik
+  setuju dilepas. Data BMD baru sebaiknya hanya diisi di e-BMD, karena kedua database tidak saling menyamakan.
+- Sebelum commit: `npx tsc --noEmit` (beri `NODE_OPTIONS=--max-old-space-size=6144`) dan `npx vite build`.
+- Kalau versi baru rusak: Vercel → Deployments → versi sebelumnya → Instant Rollback.
+
+## Ringkasan perubahan lama (sampai 21 September 2026)
 
 Riwayat lengkap ada di `git log`, tapi ringkasan yang relevan untuk konteks cepat:
 
@@ -189,7 +203,7 @@ Firestore di-reset tiap tengah malam waktu Pasifik = pukul 16.00 WITA.
 
 ## Kalau pemilik aplikasi minta ini dibagikan/di-copy untuk sekolah lain
 
-Pemilik aplikasi (Bu Nursamsi) pernah menanyakan ini — kode aplikasi ini standar dan BOLEH
+Pemilik aplikasi pernah menanyakan ini — kode aplikasi ini standar dan BOLEH
 dibagikan/di-copy untuk sekolah lain, tapi ada beberapa hal yang wajib disiapkan dulu:
 
 **Sudah bisa diatur lewat menu Pengaturan (tidak perlu ubah kode):**
@@ -197,7 +211,7 @@ dibagikan/di-copy untuk sekolah lain, tapi ada beberapa hal yang wajib disiapkan
   Tanda Tangan Dokumen**.
 
 **Masih perlu disiapkan manual oleh sekolah yang baru (bukan bug, memang harus beda per sekolah):**
-1. **Firebase project sendiri** — Firestore terpisah, bukan numpang ke project `sman17konawe`
+1. **Firebase project sendiri** — Firestore terpisah, bukan numpang ke project `esarpras-sman17konawe`
    milik sekolah ini. Deploy juga `firestore.rules` yang sama ke project baru itu.
 2. **Deployment/hosting sendiri** (mis. akun Vercel sendiri) dengan `.env.local` / environment
    variables terisi konfigurasi Firebase project baru itu (lihat pola di `.env.example`).
