@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CloudOff, Loader2, CheckCircle2, WifiOff } from 'lucide-react';
 import { getPendingSyncCount, isSyncQueueFlushing, subscribeSyncQueue } from '../syncQueue';
+import { ambilSimpananAplikasi, dengarkanSimpananAplikasi, pasangSimpananAplikasi } from '../simpananAplikasi';
 import { getOfflineReadiness, retryFailedPhotos, subscribeStore } from '../store';
 
 // Indikator kecil di header: menampilkan berapa data yang masih tersimpan di perangkat ini dan
@@ -17,7 +18,7 @@ export default function SyncStatusBadge() {
   const [justSynced, setJustSynced] = useState(false);
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const [siap, setSiap] = useState(getOfflineReadiness);
-  const [aplikasiTersimpan, setAplikasiTersimpan] = useState(false); // file aplikasi (service worker)
+  const [aplikasi, setAplikasi] = useState(ambilSimpananAplikasi); // file aplikasi (service worker)
   const prevCountRef = useRef(count);
   const prevFlushingRef = useRef(flushing);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,11 +53,11 @@ export default function SyncStatusBadge() {
   }, []);
 
   useEffect(() => {
-    let aktif = true;
-    navigator.serviceWorker?.ready.then(() => { if (aktif) setAplikasiTersimpan(true); }).catch(() => {});
     setSiap(getOfflineReadiness());
     const berhenti = subscribeStore(() => setSiap(getOfflineReadiness()));
-    return () => { aktif = false; berhenti(); };
+    setAplikasi(ambilSimpananAplikasi());
+    const berhentiAplikasi = dengarkanSimpananAplikasi(() => setAplikasi(ambilSimpananAplikasi()));
+    return () => { berhenti(); berhentiAplikasi(); };
   }, []);
 
   const fotoKurang = siap.fotoTotal - siap.fotoSiap;
@@ -116,7 +117,20 @@ export default function SyncStatusBadge() {
     );
   }
 
-  if (!siap.dataLengkap || fotoKurang > 0 || !aplikasiTersimpan) {
+  if (siap.dataLengkap && fotoKurang === 0 && aplikasi.status === 'gagal') {
+    return (
+      <button
+        onClick={pasangSimpananAplikasi}
+        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 shrink-0 cursor-pointer text-left"
+        title={`Data dan foto sudah tersimpan, tetapi file aplikasinya belum (${aplikasi.alasan}). Aplikasi belum bisa dibuka tanpa internet di perangkat ini. Dicoba lagi otomatis, atau tekan untuk mencoba sekarang.`}
+      >
+        <CloudOff size={13} className="shrink-0" />
+        <span className="text-[10px] font-bold leading-tight">Belum siap offline, coba lagi<br /><span className="font-medium">{aplikasi.alasan}</span></span>
+      </button>
+    );
+  }
+
+  if (!siap.dataLengkap || fotoKurang > 0 || aplikasi.status !== 'siap') {
     return (
       <div
         className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 shrink-0"
@@ -125,7 +139,7 @@ export default function SyncStatusBadge() {
         <Loader2 size={13} className="animate-spin" />
         <span className="text-[10px] font-bold leading-tight whitespace-nowrap">
           Menyiapkan offline {Math.min(siap.persen, 99)}%<br />
-          <span className="font-medium">{!siap.dataLengkap ? 'Memuat data' : fotoKurang > 0 ? `Foto ${siap.fotoSiap}/${siap.fotoTotal}` : 'Menyimpan aplikasi'}</span>
+          <span className="font-medium">{!siap.dataLengkap ? 'Memuat data' : fotoKurang > 0 ? `Foto ${siap.fotoSiap}/${siap.fotoTotal}` : `Menyimpan aplikasi${aplikasi.total ? ` ${aplikasi.selesai}/${aplikasi.total}` : ''}`}</span>
         </span>
       </div>
     );

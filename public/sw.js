@@ -22,11 +22,29 @@ async function simpanFile(cache, path) {
     const lama = await caches.match(path);
     if (lama) return cache.put(path, lama);
   }
-  const response = await fetch(path, path.startsWith('/assets/') ? {} : { cache: 'reload' });
-  if (!response.ok || (path !== '/' && isHtml(response))) {
-    throw new Error(`Gagal menyimpan ${path} untuk mode offline`);
+  // Internet sering tersendat: tiap file dicoba 3 kali sebelum menyerah.
+  for (let coba = 1; ; coba++) {
+    try {
+      const response = await fetch(path, {
+        ...(path.startsWith('/assets/') ? {} : { cache: 'reload' }),
+        ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(120000) } : {})
+      });
+      if (!response.ok || (path !== '/' && isHtml(response))) {
+        throw new Error(`Gagal menyimpan ${path} untuk mode offline`);
+      }
+      return await cache.put(path, response);
+    } catch (e) {
+      if (coba === 3 || e.name === 'QuotaExceededError') throw e;
+      await new Promise((r) => setTimeout(r, 1500 * coba));
+    }
   }
-  return cache.put(path, response);
+}
+
+// Kabari halaman yang terbuka tentang kemajuan/kegagalan (lihat src/simpananAplikasi.ts).
+async function kabari(pesan) {
+  try {
+    for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage(pesan);
+  } catch (e) { /* penanda saja, jangan mengganggu pemasangan */ }
 }
 
 // Install: simpan SEMUA file aplikasi. Kalau satu saja gagal, versi ini batal dipasang, versi lama
@@ -34,7 +52,18 @@ async function simpanFile(cache, path) {
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await Promise.all(DAFTAR_FILE.map((path) => simpanFile(cache, path)));
+    let selesai = 0;
+    const total = DAFTAR_FILE.length;
+    // Tunggu semua file dulu walau ada yang gagal, supaya percobaan berikutnya tinggal melengkapi.
+    const hasil = await Promise.allSettled(DAFTAR_FILE.map(async (path) => {
+      await simpanFile(cache, path);
+      kabari({ jenis: 'simpan-maju', selesai: ++selesai, total });
+    }));
+    const gagal = hasil.find((h) => h.status === 'rejected');
+    if (gagal) {
+      await kabari({ jenis: 'simpan-gagal', pesan: `${gagal.reason?.name || ''} ${gagal.reason?.message || gagal.reason}` });
+      throw gagal.reason;
+    }
     await self.skipWaiting();
   })());
 });
