@@ -1,5 +1,5 @@
 import { hargaSisa } from './utils/hargaAset';
-import { Aset, Peminjaman, LogPemusnahan, LogPemeliharaan, OpnameEntry, OpnameMasterItem, PengaturanSekolah, DEFAULT_PENGATURAN, BarangHabisPakai, PengambilanBHP, PenambahanBHP, AuditLog, MasterRuang, DEFAULT_MASTER_RUANGS, KeluhanSarpras } from './types';
+import { Aset, Peminjaman, LogPemusnahan, LogPemeliharaan, PengaturanSekolah, DEFAULT_PENGATURAN, BarangHabisPakai, PengambilanBHP, PenambahanBHP, AuditLog, MasterRuang, DEFAULT_MASTER_RUANGS, KeluhanSarpras } from './types';
 import {
   isFirebaseClientConfigured,
   testFirebaseClientConnection,
@@ -107,8 +107,6 @@ export interface AllData {
   peminjamans: Peminjaman[];
   pemusnahans: LogPemusnahan[];
   pemeliharaans: LogPemeliharaan[];
-  opnameEntries: OpnameEntry[];
-  opnameMasterList: OpnameMasterItem[];
   pengaturan: PengaturanSekolah;
   bhp: BarangHabisPakai[];
   pengambilanBhp: PengambilanBHP[];
@@ -125,8 +123,6 @@ export const api = {
       peminjamans: store.getList<Peminjaman>('peminjamans'),
       pemusnahans: store.getList<LogPemusnahan>('pemusnahans'),
       pemeliharaans: store.getList<LogPemeliharaan>('pemeliharaans'),
-      opnameEntries: store.getList<OpnameEntry>('opnameEntries'),
-      opnameMasterList: store.getList<OpnameMasterItem>('opnameMasterList'),
       pengaturan: buildPengaturan(),
       bhp: store.getList<BarangHabisPakai>('bhp'),
       pengambilanBhp: store.getList<PengambilanBHP>('pengambilanBhp'),
@@ -249,16 +245,6 @@ export const api = {
   // Delete Pemeliharaan
   async deletePemeliharaan(id: string): Promise<SyncedArray<LogPemeliharaan>> {
     return deleteItem<LogPemeliharaan>('pemeliharaans', id, `Hapus Pemeliharaan: ${id}`);
-  },
-
-  // Save/Update Opname 2026 (Sensus Fisik BMD)
-  async saveOpnameEntry(entry: OpnameEntry): Promise<SyncedArray<OpnameEntry>> {
-    return saveItem('opnameEntries', entry, `Opname: ${entry.namaBarang || entry.id}`);
-  },
-
-  // Delete Opname Entry
-  async deleteOpnameEntry(id: string): Promise<SyncedArray<OpnameEntry>> {
-    return deleteItem<OpnameEntry>('opnameEntries', id, `Hapus Opname: ${id}`);
   },
 
   // Save/Update Pengaturan
@@ -503,7 +489,6 @@ export const api = {
       peminjamans: snapshot.peminjamans,
       pemusnahans: snapshot.pemusnahans,
       pemeliharaans: snapshot.pemeliharaans,
-      opnameEntries: snapshot.opnameEntries,
       bhp: snapshot.bhp,
       pengambilanBhp: snapshot.pengambilanBhp,
       penambahanBhp: snapshot.penambahanBhp,
@@ -528,7 +513,6 @@ export const api = {
         ['peminjamans', data.peminjamans],
         ['pemusnahans', data.pemusnahans],
         ['pemeliharaans', data.pemeliharaans],
-        ['opnameEntries', data.opnameEntries],
         ['bhp', data.bhp],
         ['pengambilanBhp', data.pengambilanBhp],
         ['penambahanBhp', data.penambahanBhp],

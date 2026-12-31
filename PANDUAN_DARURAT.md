@@ -120,6 +120,9 @@ Project settings → Your apps) maupun dashboard Vercel (Settings → Environmen
 
 - **Harga aset = harga TOTAL semua unit di baris itu** (`hargaPerolehan`, lihat `src/utils/hargaAset.ts`,
   commit `17c31dc`). Jangan dikalikan lagi dengan `jumlah`. Harga BHP dan RAB terpisah: itu memang harga satuan.
+- **Menu Opname BMD sudah dilepas dari e-Sarpras (31 Des 2026)**. Koleksi `opname_2026` dan `opname_master_2026`
+  di database e-Sarpras tidak dibaca lagi, tetapi sengaja disimpan 1-2 bulan sebagai cadangan. Koleksi `fotos`
+  jangan dihapus: sebagian fotonya dipakai data aset. Kode lama menu ini ada di riwayat git (`b685d76`).
 - **Opname BMD punya aplikasi sendiri**: e-BMD, repo privat `sman1amonggedo/e-bmd`, project Firebase
   `ebmd-sman17konawe`. Datanya sudah disalin dan dicocokkan. Menu BMD di e-Sarpras masih ada sampai pemilik
   setuju dilepas. Data BMD baru sebaiknya hanya diisi di e-BMD, karena kedua database tidak saling menyamakan.

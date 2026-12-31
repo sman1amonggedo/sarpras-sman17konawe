@@ -1,6 +1,6 @@
 // Penyimpanan data utama aplikasi.
 //
-// Semua data (aset, peminjaman, opname, dst) disimpan oleh SDK Firestore di IndexedDB perangkat
+// Semua data (aset, peminjaman, dst) disimpan oleh SDK Firestore di IndexedDB perangkat
 // (lihat persistentLocalCache di firebaseClient.ts) - BUKAN di localStorage lagi. Akibatnya:
 // - Data tetap bisa dibuka & diubah saat offline (dibaca dari IndexedDB perangkat ini).
 // - Perubahan offline diantre oleh SDK Firestore sendiri di IndexedDB, dan otomatis terkirim
@@ -23,8 +23,6 @@ export const COLLECTIONS = {
   peminjamans: 'peminjamans',
   pemusnahans: 'pemusnahans',
   pemeliharaans: 'pemeliharaans',
-  opnameEntries: 'opname_2026',
-  opnameMasterList: 'opname_master_2026',
   bhp: 'bhp',
   pengambilanBhp: 'pengambilan_bhp',
   penambahanBhp: 'penambahan_bhp',
@@ -43,8 +41,6 @@ const LEGACY_KEYS: Record<CollKey, string> = {
   peminjamans: 'esarpras_peminjamans',
   pemusnahans: 'esarpras_pemusnahans',
   pemeliharaans: 'esarpras_pemeliharaans',
-  opnameEntries: 'esarpras_opname_2026',
-  opnameMasterList: 'esarpras_opname_master_2026',
   bhp: 'esarpras_bhp',
   pengambilanBhp: 'esarpras_pengambilan_bhp',
   penambahanBhp: 'esarpras_penambahan_bhp', // tidak pernah ada di localStorage; hanya pelengkap
@@ -97,7 +93,7 @@ let masterRuangsFromServer = false;
 // ---------------------------------------------------------------------------------------------
 // Koleksi yang datanya bisa berisi foto/berkas base64.
 const PHOTO_COLLS = new Set<string>(['asets', 'peminjamans', 'pemusnahans', 'pemeliharaans', 'opname_2026', 'bhp', 'pengambilan_bhp', 'keluhan']);
-const PHOTO_KEYS = new Set<CollKey>(['asets', 'peminjamans', 'pemusnahans', 'pemeliharaans', 'opnameEntries', 'bhp', 'pengambilanBhp', 'keluhan']);
+const PHOTO_KEYS = new Set<CollKey>(['asets', 'peminjamans', 'pemusnahans', 'pemeliharaans', 'bhp', 'pengambilanBhp', 'keluhan']);
 // Foto di atas ±370 KB dikecilkan lagi sebelum disimpan (batas 1 dokumen Firestore = 1 MB).
 const MAX_PHOTO_CHARS = 500_000;
 
