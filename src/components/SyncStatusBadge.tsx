@@ -1,8 +1,70 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CloudOff, Loader2, CheckCircle2, WifiOff } from 'lucide-react';
 import { getPendingSyncCount, isSyncQueueFlushing, subscribeSyncQueue } from '../syncQueue';
-import { ambilSimpananAplikasi, dengarkanSimpananAplikasi, pasangSimpananAplikasi } from '../simpananAplikasi';
+import { ambilSimpananAplikasi, dengarkanSimpananAplikasi, pasangSimpananAplikasi, Sebab, SEBAB_INTERNET_PUTUS } from '../simpananAplikasi';
 import { getOfflineReadiness, retryFailedPhotos, subscribeStore } from '../store';
+
+// Penyebab foto belum terunduh, dari kode error Firestore.
+function sebabFoto(jumlah: number, kode: string): Sebab {
+  if (!navigator.onLine) return SEBAB_INTERNET_PUTUS;
+  if (kode === 'resource-exhausted') return {
+    judul: 'Kuota harian server habis',
+    penjelasan: `${jumlah} foto belum terunduh karena batas pemakaian gratis hari ini sudah tercapai. Data Anda aman.`,
+    saran: 'Kuota dibuka lagi sekitar pukul 16.00 WITA. Setelah itu buka aplikasi dengan internet.'
+  };
+  if (kode === 'permission-denied') return {
+    judul: 'Server menolak permintaan foto',
+    penjelasan: `${jumlah} foto tidak diizinkan dibaca oleh server.`,
+    saran: 'Laporkan pesan ini kepada pengelola aplikasi.'
+  };
+  return {
+    judul: 'Unduhan foto terputus',
+    penjelasan: `${jumlah} foto belum terunduh karena server data tidak menjawab. Mungkin sinyal lemah.`,
+    saran: 'Biarkan aplikasi terbuka dengan internet yang baik. Dicoba lagi otomatis tiap menit.'
+  };
+}
+const SEBAB_DATA_LAMA: Sebab = {
+  judul: 'Server data belum menjawab',
+  penjelasan: 'Data belum selesai dimuat setelah 45 detik. Biasanya karena internet lambat, atau kuota harian server habis.',
+  saran: 'Periksa internet Anda. Kalau internet lancar, coba lagi setelah pukul 16.00 WITA saat kuota dibuka.'
+};
+
+// Penanda kuning + notifikasi penyebabnya. Notifikasi muncul sendiri sekali untuk tiap penyebab dan
+// bisa dibuka lagi dengan menekan penandanya.
+const sudahMuncul = new Set<string>();
+const PenandaSebab: React.FC<{ teks: string; sebab: Sebab; cobaLagi: () => void }> = ({ teks, sebab, cobaLagi }) => {
+  const [buka, setBuka] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Penanda dipasang dua kali (HP & laptop); hanya yang terlihat yang memunculkan notifikasi.
+    if (!ref.current?.offsetParent || sudahMuncul.has(sebab.judul)) return;
+    sudahMuncul.add(sebab.judul);
+    setBuka(true);
+  }, [sebab.judul]);
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        onClick={() => setBuka(!buka)}
+        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 cursor-pointer text-left"
+        title="Tekan untuk melihat penyebabnya"
+      >
+        <CloudOff size={13} className="shrink-0" />
+        <span className="text-[10px] font-bold leading-tight">{teks}<br /><span className="font-medium">{sebab.judul}</span></span>
+      </button>
+      {buka && (
+        <div role="alert" className="absolute z-50 right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white border border-amber-200 rounded-2xl shadow-xl p-4 space-y-2 text-xs text-slate-600 text-left">
+          <p className="text-sm font-extrabold text-amber-800">{sebab.judul}</p>
+          <p>{sebab.penjelasan}</p>
+          <p><b className="text-slate-800">Yang bisa dilakukan:</b> {sebab.saran}</p>
+          <div className="flex gap-2 pt-1">
+            <button onClick={() => { sudahMuncul.delete(sebab.judul); setBuka(false); cobaLagi(); }} className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">Coba lagi</button>
+            <button onClick={() => setBuka(false)} className="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">Tutup</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 // Indikator kecil di header: menampilkan berapa data yang masih tersimpan di perangkat ini dan
 // belum sampai ke server (mis. karena koneksi terputus), lalu status "sedang mengirim" saat
@@ -60,6 +122,14 @@ export default function SyncStatusBadge() {
     return () => { berhenti(); berhentiAplikasi(); };
   }, []);
 
+  const [dataLama, setDataLama] = useState(false); // data belum lengkap juga setelah 45 detik
+  useEffect(() => {
+    setDataLama(false);
+    if (siap.dataLengkap || isOffline) return;
+    const t = setTimeout(() => setDataLama(true), 45000);
+    return () => clearTimeout(t);
+  }, [siap.dataLengkap, isOffline]);
+
   const fotoKurang = siap.fotoTotal - siap.fotoSiap;
 
   if (isOffline) {
@@ -104,30 +174,16 @@ export default function SyncStatusBadge() {
     );
   }
 
-  if (siap.dataLengkap && fotoKurang > 0 && siap.fotoGagal === fotoKurang) {
-    return (
-      <button
-        onClick={retryFailedPhotos}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 shrink-0 cursor-pointer text-left"
-        title="Foto ini belum tersimpan di perangkat ini. Dicoba lagi otomatis tiap menit, atau tekan untuk mencoba sekarang."
-      >
-        <CloudOff size={13} />
-        <span className="text-[10px] font-bold leading-tight">{fotoKurang} foto belum terunduh<br />Tekan untuk coba lagi</span>
-      </button>
-    );
+  if (!siap.dataLengkap && dataLama) {
+    return <PenandaSebab key="data" teks="Data belum lengkap" sebab={SEBAB_DATA_LAMA} cobaLagi={() => window.location.reload()} />;
   }
 
-  if (siap.dataLengkap && fotoKurang === 0 && aplikasi.status === 'gagal') {
-    return (
-      <button
-        onClick={pasangSimpananAplikasi}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 shrink-0 cursor-pointer text-left"
-        title={`Data dan foto sudah tersimpan, tetapi file aplikasinya belum (${aplikasi.alasan}). Aplikasi belum bisa dibuka tanpa internet di perangkat ini. Dicoba lagi otomatis, atau tekan untuk mencoba sekarang.`}
-      >
-        <CloudOff size={13} className="shrink-0" />
-        <span className="text-[10px] font-bold leading-tight">Belum siap offline, coba lagi<br /><span className="font-medium">{aplikasi.alasan}</span></span>
-      </button>
-    );
+  if (siap.dataLengkap && fotoKurang > 0 && siap.fotoGagal === fotoKurang) {
+    return <PenandaSebab key="foto" teks={`${fotoKurang} foto belum terunduh`} sebab={sebabFoto(fotoKurang, siap.kodeGagalFoto)} cobaLagi={retryFailedPhotos} />;
+  }
+
+  if (siap.dataLengkap && fotoKurang === 0 && aplikasi.status === 'gagal' && aplikasi.sebab) {
+    return <PenandaSebab key="aplikasi" teks="Belum siap offline" sebab={aplikasi.sebab} cobaLagi={() => pasangSimpananAplikasi(true)} />;
   }
 
   if (!siap.dataLengkap || fotoKurang > 0 || aplikasi.status !== 'siap') {

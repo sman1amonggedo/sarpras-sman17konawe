@@ -104,6 +104,7 @@ const photoQueue: string[] = [];
 const photoQueued = new Set<string>();
 const photoFailed = new Set<string>();
 const photoMissing = new Set<string>(); // dokumen fotonya memang tidak ada di server
+let photoErrorCode = ''; // kode error Firestore terakhir saat mengunduh foto
 let photoRetryTimer: ReturnType<typeof setTimeout> | null = null;
 let photoActive = 0;
 
@@ -157,6 +158,7 @@ async function loadPhoto(id: string): Promise<void> {
       if (snap.exists()) value = snap.data().data;
       else photoMissing.add(id);
     } catch (e) {
+      photoErrorCode = (e as any)?.code || 'unavailable';
       console.warn(`[Store] Foto ${id} belum bisa dimuat:`, e);
     }
   }
@@ -206,6 +208,7 @@ export interface OfflineReadiness {
   fotoSiap: number;
   fotoGagal: number; // belum terunduh, dicoba lagi otomatis
   fotoHilang: number; // tidak ada di server, tidak dihitung dalam total
+  kodeGagalFoto: string; // kode error Firestore, mis. 'resource-exhausted' = kuota harian habis
 }
 
 export function getOfflineReadiness(): OfflineReadiness {
@@ -222,7 +225,7 @@ export function getOfflineReadiness(): OfflineReadiness {
   const persen = !dataLengkap
     ? Math.floor((collFromServer.size / COLL_KEYS.length) * 10)
     : fotoTotal === 0 ? 100 : 10 + Math.floor((fotoSiap / fotoTotal) * 90);
-  return { persen, dataLengkap, fotoTotal, fotoSiap, fotoGagal, fotoHilang };
+  return { persen, dataLengkap, fotoTotal, fotoSiap, fotoGagal, fotoHilang, kodeGagalFoto: photoErrorCode };
 }
 
 // Ganti penanda fotoref:<id> dengan isi fotonya (yang belum dimuat akan dimuat di latar belakang).
