@@ -48,7 +48,7 @@ export default function RabSarprasDoc({ pengaturan, initialData }: Props) {
   const [paguInput, setPaguInput] = useState(rabData.paguTotalBos.toString());
   const [tahunInput, setTahunInput] = useState(rabData.tahunAnggaran);
   const [sumberInput, setSumberInput] = useState(rabData.sumberDana);
-  const [tanggalInput, setTanggalInput] = useState(rabData.tanggalDisusun || 'Januari 2026');
+  const [tanggalInput, setTanggalInput] = useState(rabData.tanggalDisusun || `Januari ${rabData.tahunAnggaran}`);
 
   const [newItem, setNewItem] = useState<Partial<RabItem>>({
     kodeRekening: '5.1.02.03.02.0112',
@@ -71,7 +71,7 @@ export default function RabSarprasDoc({ pengaturan, initialData }: Props) {
       setPaguInput(initialData.paguTotalBos.toString());
       setTahunInput(initialData.tahunAnggaran);
       setSumberInput(initialData.sumberDana);
-      setTanggalInput(initialData.tanggalDisusun || 'Januari 2026');
+      setTanggalInput(initialData.tanggalDisusun || `Januari ${initialData.tahunAnggaran}`);
     }
   };
 
@@ -320,7 +320,7 @@ export default function RabSarprasDoc({ pengaturan, initialData }: Props) {
     doc.text('Menyetujui,', colLeft, signY);
     doc.text('Kepala Sekolah', colLeft, signY + 4);
 
-    doc.text(`Konawe, ${rabData.tanggalDisusun || 'Januari 2026'}`, colRight, signY);
+    doc.text(`Konawe, ${rabData.tanggalDisusun || `Januari ${rabData.tahunAnggaran}`}`, colRight, signY);
     doc.text('Bendahara BOS / Tim Sarpras', colRight, signY + 4);
 
     const signNameY = signY + 22;
@@ -829,7 +829,7 @@ export default function RabSarprasDoc({ pengaturan, initialData }: Props) {
             </div>
 
             <div className="text-right space-y-1">
-              <p className="text-slate-600">{pengaturan.lokasiTandaTangan || 'Amonggedo'}, {rabData.tanggalDisusun || 'Januari 2026'}</p>
+              <p className="text-slate-600">{pengaturan.lokasiTandaTangan || 'Amonggedo'}, {rabData.tanggalDisusun || `Januari ${rabData.tahunAnggaran}`}</p>
               <p className="font-bold text-slate-800">Bendahara BOS / Tim Sarpras</p>
               <div className="h-14"></div>
               <p className="font-bold underline text-slate-900 text-sm tracking-wide">{pengaturan.namaPetugasSarpras}</p>

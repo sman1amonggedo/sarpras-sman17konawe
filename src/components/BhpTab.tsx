@@ -1,3 +1,4 @@
+import { tahunIni } from '../utils/periode';
 import React, { useState } from 'react';
 import { BarangHabisPakai, PengambilanBHP, PenambahanBHP, PengaturanSekolah, KategoriBHP, Aset, KategoriAset, KondisiAset, MasterRuang, StandardRuang } from '../types';
 import { jsPDF } from 'jspdf';
@@ -767,8 +768,8 @@ export default function BhpTab({
     doc.text('Mengetahui,', leftSignX, finalY);
     doc.text('Kepala Sekolah,', leftSignX, finalY + 5);
 
-    // Document location date format: "<Lokasi>, ........................ 2026"
-    doc.text(`${pengaturan.lokasiTandaTangan || 'Amonggedo'}, ........................ 2026`, rightSignX, finalY);
+    // Document location date format: "<Lokasi>, ........................ <tahun>"
+    doc.text(`${pengaturan.lokasiTandaTangan || 'Amonggedo'}, ........................ ${tahunIni()}`, rightSignX, finalY);
     doc.text('Petugas / Penanggung Jawab Sarpras,', rightSignX, finalY + 5);
 
     const signY = finalY + 22;
@@ -910,7 +911,7 @@ export default function BhpTab({
         const num = parseInt(parts[parts.length - 1] || '0', 10);
         return !isNaN(num) && num > max ? num : max;
       }, 0);
-      const nextLogId = `AMB-2026-${String(Math.max(pengambilanBhp.length + 1, maxLogSeq + 1)).padStart(4, '0')}`;
+      const nextLogId = `AMB-${tahunIni()}-${String(Math.max(pengambilanBhp.length + 1, maxLogSeq + 1)).padStart(4, '0')}`;
       const newLog: PengambilanBHP = {
         id: nextLogId,
         bhpId: selectedBhpForAmbil.id,

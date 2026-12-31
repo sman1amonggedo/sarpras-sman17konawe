@@ -1,3 +1,4 @@
+import { tahunIni, tahunAjaran } from '../utils/periode';
 import {
   RabSarprasData,
   ProgramKerjaData,
@@ -13,7 +14,7 @@ import {
 } from '../types/dokumenSarpras';
 
 export const DEFAULT_PROGRAM_KERJA: ProgramKerjaData = {
-  tahunPelajaran: "2026/2027",
+  tahunPelajaran: tahunAjaran(),
   latarBelakang: "Sarana dan prasarana merupakan komponen penting penunjang proses belajar mengajar. Program kerja ini disusun sebagai pedoman pelaksanaan tugas Wakasek Sarpras selama satu tahun pelajaran, agar pengelolaan sarpras berjalan terencana, tercatat rapi, dan dapat dipertanggungjawabkan.",
   dasarHukum: [
     "Peraturan Pemerintah No. 27 Tahun 2014 jo. PP No. 28 Tahun 2020 tentang Pengelolaan Barang Milik Negara/Daerah.",
@@ -22,7 +23,7 @@ export const DEFAULT_PROGRAM_KERJA: ProgramKerjaData = {
     "Permendagri No. 1 Tahun 2019 tentang Penyusutan Barang Milik Daerah.",
     "Permendikbudristek No. 22 Tahun 2023 tentang Standar Sarana dan Prasarana pada PAUD, Pendidikan Dasar, dan Pendidikan Menengah.",
     "Permendikdasmen No. 8 Tahun 2026 tentang Petunjuk Teknis Pengelolaan Dana BOSP.",
-    "Surat Keputusan Kepala Sekolah tentang Pembagian Tugas Tahun Pelajaran 2026/2027."
+    `Surat Keputusan Kepala Sekolah tentang Pembagian Tugas Tahun Pelajaran ${tahunAjaran()}.`
   ],
   tujuan: [
     "Memastikan seluruh sarana-prasarana tercatat, terpantau kondisinya, dan sesuai standar minimal yang berlaku.",
@@ -51,7 +52,7 @@ export const DEFAULT_PROGRAM_KERJA: ProgramKerjaData = {
 };
 
 export const DEFAULT_RAB: RabSarprasData = {
-  tahunAnggaran: "2026",
+  tahunAnggaran: tahunIni(),
   sumberDana: "Dana BOSP (BOS Reguler)",
   paguTotalBos: 380000000,
   items: [

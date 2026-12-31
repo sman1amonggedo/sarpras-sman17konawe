@@ -1,3 +1,4 @@
+import { tahunIni } from '../../utils/periode';
 import React, { useState } from 'react';
 import { 
   BapPemeriksaanItem, 
@@ -78,8 +79,8 @@ export default function PenghapusanBmdDoc({
     return initialBaHapus;
   });
 
-  const [nomorBap, setNomorBap] = useState('005/BAP-BMD/SMA.17/2026');
-  const [nomorBaMusnah, setNomorBaMusnah] = useState('045/BA-MUSNAH/SMA.17/2026');
+  const [nomorBap, setNomorBap] = useState(() => `005/BAP-BMD/SMA.17/${tahunIni()}`);
+  const [nomorBaMusnah, setNomorBaMusnah] = useState(() => `045/BA-MUSNAH/SMA.17/${tahunIni()}`);
   const [paperFormat, setPaperFormat] = useState<'F4' | 'A4'>('F4');
   const [isEditMode, setIsEditMode] = useState(false);
   const [isExportingDocx, setIsExportingDocx] = useState(false);
@@ -296,7 +297,7 @@ export default function PenghapusanBmdDoc({
     } else if (activeStep === 'usulan') {
       doc.setFont('times', 'normal');
       doc.setFontSize(9.5);
-      doc.text(`Konawe, ${suratData.tanggalSurat || '2026'}`, pageWidth - marginX - 45, currentY);
+      doc.text(`Konawe, ${suratData.tanggalSurat || tahunIni()}`, pageWidth - marginX - 45, currentY);
 
       doc.text(`Nomor    : ${suratData.nomorSurat}`, marginX, currentY);
       doc.text(`Lampiran : ${suratData.lampiran}`, marginX, currentY + 5);
@@ -395,7 +396,7 @@ export default function PenghapusanBmdDoc({
     doc.text('Mengetahui,', colLeft, signY);
     doc.text('Kepala Sekolah', colLeft, signY + 4);
 
-    doc.text('Konawe, 2026', colRight, signY);
+    doc.text(`Konawe, ${tahunIni()}`, colRight, signY);
     doc.text(activeStep === 'usulan' ? 'Pengurus Barang / Sarpras' : 'Tim Pemeriksa / Saksi', colRight, signY + 4);
 
     const signNameY = signY + 22;
@@ -751,7 +752,7 @@ export default function PenghapusanBmdDoc({
                   <p>Perihal&nbsp;&nbsp;&nbsp;&nbsp;: <span className="font-bold">{suratData.perihal}</span></p>
                 </div>
                 <div>
-                  <p>Konawe, {suratData.tanggalSurat || '05 September 2026'}</p>
+                  <p>Konawe, {suratData.tanggalSurat || tahunIni()}</p>
                 </div>
               </div>
 
@@ -835,7 +836,7 @@ export default function PenghapusanBmdDoc({
             </div>
 
             <div className="text-right space-y-1">
-              <p className="text-slate-600">{pengaturan.lokasiTandaTangan || 'Amonggedo'}, 2026</p>
+              <p className="text-slate-600">{pengaturan.lokasiTandaTangan || 'Amonggedo'}, {tahunIni()}</p>
               <p className="font-bold text-slate-800">{activeStep === 'usulan' ? 'Pengurus Barang / Sarpras' : 'Tim Pemeriksa / Saksi'}</p>
               <div className="h-14"></div>
               <p className="font-bold underline text-slate-900 text-sm tracking-wide">{pengaturan.namaPetugasSarpras}</p>

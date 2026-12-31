@@ -1,3 +1,4 @@
+import { tahunIni } from '../../utils/periode';
 import React, { useState } from 'react';
 import { LaporanBerkalaData } from '../../types/dokumenSarpras';
 import { Aset, PengaturanSekolah } from '../../types';
@@ -374,7 +375,7 @@ export default function LaporanBerkalaDoc({ pengaturan, initialData, asets }: Pr
     doc.text('Mengetahui,', colLeft, currentY);
     doc.text('Kepala Sekolah', colLeft, currentY + 4);
 
-    doc.text('Konawe, 2026', colRight, currentY);
+    doc.text(`Konawe, ${tahunIni()}`, colRight, currentY);
     doc.text('Wakasek Sarana Prasarana', colRight, currentY + 4);
 
     const signNameY = currentY + 22;
@@ -737,7 +738,7 @@ export default function LaporanBerkalaDoc({ pengaturan, initialData, asets }: Pr
             </div>
 
             <div className="text-right space-y-1">
-              <p className="text-slate-600">{pengaturan.lokasiTandaTangan || 'Amonggedo'}, 2026</p>
+              <p className="text-slate-600">{pengaturan.lokasiTandaTangan || 'Amonggedo'}, {tahunIni()}</p>
               <p className="font-bold text-slate-800">Wakasek Sarana dan Prasarana</p>
               <div className="h-14"></div>
               <p className="font-bold underline text-slate-900 text-sm tracking-wide">{pengaturan.namaPetugasSarpras}</p>

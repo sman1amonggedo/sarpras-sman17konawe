@@ -1,3 +1,4 @@
+import { tahunIni } from '../utils/periode';
 import React, { useState, useRef, useEffect } from 'react';
 import { Aset, KategoriAset, KondisiAset, StandardRuang, LogPemusnahan, LogPemeliharaan, PengaturanSekolah, MasterRuang } from '../types';
 import { searchMasterKodeBmd, MasterKodeBmd } from '../data/masterKodeBmd';
@@ -1079,7 +1080,7 @@ export default function AsetTab({
 
   const handleDisposalClick = (aset: Aset) => {
     setSelectedAsetToDestroy(aset);
-    const uniqueDisposalId = `MUS-2026-${Date.now().toString().slice(-4)}${Math.floor(Math.random() * 100).toString().padStart(2, '0')}`;
+    const uniqueDisposalId = `MUS-${tahunIni()}-${Date.now().toString().slice(-4)}${Math.floor(Math.random() * 100).toString().padStart(2, '0')}`;
     setDisposalForm({
       id: uniqueDisposalId,
       asetId: aset.id,

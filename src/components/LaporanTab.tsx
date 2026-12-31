@@ -1,3 +1,4 @@
+import { tahunIni, tahunAjaran, namaBulan } from '../utils/periode';
 import React, { useState, useEffect, useRef } from 'react';
 import { idbGet, idbSet } from '../localDb';
 import { Aset, LogPemusnahan, PengaturanSekolah, AuditLog, AUTHORIZED_USERS, MasterRuang } from '../types';
@@ -148,8 +149,8 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
   // Backup states
   const [backups, setBackups] = useState<MonthlyBackup[]>([]);
   const backupsLoadedRef = useRef(false);
-  const [backupBulan, setBackupBulan] = useState<string>('Juli');
-  const [backupTahun, setBackupTahun] = useState<string>('2026');
+  const [backupBulan, setBackupBulan] = useState<string>(() => namaBulan());
+  const [backupTahun, setBackupTahun] = useState<string>(() => tahunIni());
   const [overrideAssets, setOverrideAssets] = useState<Aset[] | null>(null);
   const [activeBackupName, setActiveBackupName] = useState<string | null>(null);
   const [isBackupSuccess, setIsBackupSuccess] = useState<boolean>(false);
@@ -843,10 +844,10 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
       const isPortrait = kirOrientation === 'portrait';
       const isF4 = kirPaperType === 'F4';
 
-      // Signature date string as requested: "<Lokasi>, .................................... 2026"
+      // Signature date string as requested: "<Lokasi>, .................................... <tahun>"
       const lokasiTtd = pengaturan.lokasiTandaTangan || 'Amonggedo';
       const dateSignatureString = isCetakKosong
-        ? `${lokasiTtd}, .................................... 2026`
+        ? `${lokasiTtd}, .................................... ${tahunIni()}`
         : `${lokasiTtd}, ${new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' })}`;
 
       if (isPortrait) {
@@ -920,7 +921,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
         doc.setFont('times', 'bold');
         doc.text('TAHUN AJARAN', yearLabelX, 47);
         doc.setFont('times', 'normal');
-        doc.text(':  2026/2027', yearValX, 47);
+        doc.text(`:  ${tahunAjaran()}`, yearValX, 47);
 
         if (relatedGedungKibC && !isCetakKosong) {
           doc.setFont('times', 'bold');
@@ -1009,7 +1010,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
         doc.setFont('times', 'normal');
         doc.text(`NIP. ${pengaturan.nipPetugasSarpras || '-'}`, signRightX, signY + 28);
 
-        doc.save(`KIR_${isCetakKosong ? 'Blanko_Kosong' : selectedRuang.replace(/\s+/g, '_')}_Portrait_${kirPaperType}_2026.pdf`);
+        doc.save(`KIR_${isCetakKosong ? 'Blanko_Kosong' : selectedRuang.replace(/\s+/g, '_')}_Portrait_${kirPaperType}_${tahunIni()}.pdf`);
         return;
       }
 
@@ -1079,7 +1080,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
       doc.setFont('times', 'bold');
       doc.text('TAHUN AJARAN', yearLabelX, 43);
       doc.setFont('times', 'normal');
-      doc.text(':  2026/2027', yearValX, 43);
+      doc.text(`:  ${tahunAjaran()}`, yearValX, 43);
 
       if (relatedGedungKibC && !isCetakKosong) {
         doc.setFont('times', 'bold');
@@ -1168,7 +1169,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
       doc.setFont('times', 'normal');
       doc.text(`NIP. ${pengaturan.nipPetugasSarpras || '-'}`, signRightX, signY + 27);
 
-      doc.save(`KIR_${isCetakKosong ? 'Blanko_Kosong' : selectedRuang.replace(/\s+/g, '_')}_Landscape_${kirPaperType}_2026.pdf`);
+      doc.save(`KIR_${isCetakKosong ? 'Blanko_Kosong' : selectedRuang.replace(/\s+/g, '_')}_Landscape_${kirPaperType}_${tahunIni()}.pdf`);
       return;
     }
 
@@ -2080,7 +2081,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
                       <span>Mode Blanko Penuh 1 Halaman {kirPaperType}</span>
                     </p>
                     <p className="text-[9px] text-blue-700 leading-normal">
-                      Menghasilkan lembar blanko presisi yang memenuhi 1 halaman kertas {kirPaperType === 'F4' ? 'F4 / Folio (215 x 330 mm)' : 'A4'} dari kop surat sampai tanda tangan dengan tanggal bertuliskan <strong>"{pengaturan.lokasiTandaTangan || 'Amonggedo'}, .................................... 2026"</strong>.
+                      Menghasilkan lembar blanko presisi yang memenuhi 1 halaman kertas {kirPaperType === 'F4' ? 'F4 / Folio (215 x 330 mm)' : 'A4'} dari kop surat sampai tanda tangan dengan tanggal bertuliskan <strong>"{pengaturan.lokasiTandaTangan || 'Amonggedo'}, .................................... {tahunIni()}"</strong>.
                     </p>
                   </div>
                 ) : (
@@ -2819,7 +2820,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
                       <div className="flex"><span className="w-36 font-bold text-slate-700">NIP PJ RUANGAN</span> <span className="text-slate-900 font-mono">: {isCetakKosong ? '........................................................' : (nipPenanggungJawab || '........................................................')}</span></div>
                     </div>
                     <div className="text-right flex flex-col justify-between">
-                      <div><span className="font-bold text-slate-700">TAHUN AJARAN:</span> <span className="font-bold text-indigo-700">2026/2027</span></div>
+                      <div><span className="font-bold text-slate-700">TAHUN AJARAN:</span> <span className="font-bold text-indigo-700">{tahunAjaran()}</span></div>
                     </div>
                   </div>
 
@@ -2906,7 +2907,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
                   <div className="text-right">
                     <p className="text-slate-500">
                       {isCetakKosong
-                        ? `${pengaturan.lokasiTandaTangan || 'Amonggedo'}, .................................... 2026`
+                        ? `${pengaturan.lokasiTandaTangan || 'Amonggedo'}, .................................... ${tahunIni()}`
                         : `${pengaturan.lokasiTandaTangan || 'Amonggedo'}, ${new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' })}`}
                     </p>
                     <p className="font-bold text-slate-800">Wakasek Sarpras,</p>
@@ -2953,7 +2954,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
               onChange={(e) => setBackupTahun(e.target.value)}
               className="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-1 focus:ring-indigo-500 focus:outline-none cursor-pointer"
             >
-              {['2025', '2026', '2027', '2028', '2029', '2030'].map(y => (
+              {Array.from({ length: Math.max(2030, Number(tahunIni()) + 1) - 2024 }, (_, i) => String(2025 + i)).map(y => (
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>

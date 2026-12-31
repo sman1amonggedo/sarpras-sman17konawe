@@ -1,3 +1,4 @@
+import { tahunIni, tahunAjaran, semesterSekolah } from '../../utils/periode';
 import React, { useState } from 'react';
 import {
   AlatPeragaItem,
@@ -369,7 +370,7 @@ export default function SarprasKhususDoc({
       doc.setFontSize(12);
       doc.text('JADWAL PENGGUNAAN LABORATORIUM KOMPUTER & IPA', centerX, currentY, { align: 'center' });
       doc.setFontSize(10);
-      doc.text('SEMESTER GANJIL TAHUN PELAJARAN 2026/2027', centerX, currentY + 5, { align: 'center' });
+      doc.text(`SEMESTER ${semesterSekolah().toUpperCase()} TAHUN PELAJARAN ${tahunAjaran()}`, centerX, currentY + 5, { align: 'center' });
 
       const tableRows = jadwalLabList.map((slot) => [
         slot.hari,
@@ -437,7 +438,7 @@ export default function SarprasKhususDoc({
     doc.text('Mengetahui,', colLeft, signY);
     doc.text('Kepala Sekolah', colLeft, signY + 4);
 
-    doc.text('Konawe, 2026', colRight, signY);
+    doc.text(`Konawe, ${tahunIni()}`, colRight, signY);
     doc.text('Pengelola / Tim Sarpras', colRight, signY + 4);
 
     const signNameY = signY + 22;
@@ -889,7 +890,7 @@ export default function SarprasKhususDoc({
                   JADWAL PENGGUNAAN LABORATORIUM KOMPUTER & IPA
                 </h2>
                 <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide font-serif">
-                  SEMESTER GANJIL TAHUN PELAJARAN 2026/2027
+                  SEMESTER {semesterSekolah().toUpperCase()} TAHUN PELAJARAN {tahunAjaran()}
                 </h3>
               </div>
 
@@ -949,7 +950,7 @@ export default function SarprasKhususDoc({
             </div>
 
             <div className="text-right space-y-1">
-              <p className="text-slate-600">{pengaturan.lokasiTandaTangan || 'Amonggedo'}, 2026</p>
+              <p className="text-slate-600">{pengaturan.lokasiTandaTangan || 'Amonggedo'}, {tahunIni()}</p>
               <p className="font-bold text-slate-800">Pengelola / Tim Sarpras</p>
               <div className="h-14"></div>
               <p className="font-bold underline text-slate-900 text-sm tracking-wide">{pengaturan.namaPetugasSarpras}</p>

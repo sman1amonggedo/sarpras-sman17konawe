@@ -1,3 +1,4 @@
+import { tahunIni, tahunAjaran, semesterSekolah, bulanTahun } from './periode';
 import { 
   Document, 
   Packer, 
@@ -96,7 +97,7 @@ function createKopSurat(pengaturan: PengaturanSekolah): Paragraph[] {
 // Helper to create Legal Signatures
 function createSignatureTable(
   pengaturan: PengaturanSekolah, 
-  tanggalStr: string = 'Konawe, Juli 2026',
+  tanggalStr: string = `Konawe, ${bulanTahun()}`,
   leftRole: string = 'Wakasek Urusan Sarpras',
   leftName?: string,
   leftNip?: string
@@ -301,7 +302,7 @@ export async function exportProgramKerjaDocx(pengaturan: PengaturanSekolah, data
           spacing: { after: 300 },
           children: [new TextRun({ text: data.penutup, size: 20, font: 'Times New Roman' })]
         }),
-        createSignatureTable(pengaturan, `Konawe, ${data.tanggalPengesahan || 'Juli 2026'}`)
+        createSignatureTable(pengaturan, `Konawe, ${data.tanggalPengesahan || `Juli ${data.tahunPelajaran.slice(0, 4)}`}`)
       ]
     }]
   });
@@ -394,7 +395,7 @@ export async function exportRabDocx(pengaturan: PengaturanSekolah, data: RabSarp
           rows: tableRows
         }),
         new Paragraph({ spacing: { after: 300 }, children: [] }),
-        createSignatureTable(pengaturan, `Konawe, ${data.tanggalDisusun || 'Januari 2026'}`, 'Bendahara BOS / Pengurus Barang')
+        createSignatureTable(pengaturan, `Konawe, ${data.tanggalDisusun || `Januari ${data.tahunAnggaran}`}`, 'Bendahara BOS / Pengurus Barang')
       ]
     }]
   });
@@ -446,7 +447,7 @@ export async function exportJadwalPemeliharaanDocx(pengaturan: PengaturanSekolah
           alignment: AlignmentType.CENTER,
           spacing: { after: 200 },
           children: [
-            new TextRun({ text: 'TAHUN PELAJARAN 2026/2027', bold: true, size: 20, font: 'Times New Roman' })
+            new TextRun({ text: `TAHUN PELAJARAN ${tahunAjaran()}`, bold: true, size: 20, font: 'Times New Roman' })
           ]
         }),
         new Table({
@@ -454,7 +455,7 @@ export async function exportJadwalPemeliharaanDocx(pengaturan: PengaturanSekolah
           rows: tableRows
         }),
         new Paragraph({ spacing: { after: 300 }, children: [] }),
-        createSignatureTable(pengaturan, 'Konawe, Juli 2026')
+        createSignatureTable(pengaturan, `Konawe, ${bulanTahun()}`)
       ]
     }]
   });
@@ -517,7 +518,7 @@ export async function exportRiwayatPemeliharaanDocx(pengaturan: PengaturanSekola
           rows: tableRows
         }),
         new Paragraph({ spacing: { after: 300 }, children: [] }),
-        createSignatureTable(pengaturan, 'Konawe, 2026')
+        createSignatureTable(pengaturan, `Konawe, ${tahunIni()}`)
       ]
     }]
   });
@@ -618,7 +619,7 @@ export async function exportLaporanBerkalaDocx(pengaturan: PengaturanSekolah, da
           spacing: { after: 300 },
           children: [new TextRun({ text: data.rencanaTindakLanjut, size: 20, font: 'Times New Roman' })]
         }),
-        createSignatureTable(pengaturan, 'Konawe, 2026')
+        createSignatureTable(pengaturan, `Konawe, ${tahunIni()}`)
       ]
     }]
   });
@@ -628,7 +629,7 @@ export async function exportLaporanBerkalaDocx(pengaturan: PengaturanSekolah, da
 }
 
 // 6. EXPORT BAP PEMERIKSAAN FISIK BMD DOCX
-export async function exportBapPemeriksaanDocx(pengaturan: PengaturanSekolah, items: BapPemeriksaanItem[], nomorBap: string = '005/BAP-BMD/SMA.17/2026') {
+export async function exportBapPemeriksaanDocx(pengaturan: PengaturanSekolah, items: BapPemeriksaanItem[], nomorBap: string = `005/BAP-BMD/SMA.17/${tahunIni()}`) {
   const tableRows: TableRow[] = [
     new TableRow({
       tableHeader: true,
@@ -689,7 +690,7 @@ export async function exportBapPemeriksaanDocx(pengaturan: PengaturanSekolah, it
           rows: tableRows
         }),
         new Paragraph({ spacing: { after: 300 }, children: [] }),
-        createSignatureTable(pengaturan, 'Konawe, 2026', 'Tim Pemeriksa / Pengurus Barang')
+        createSignatureTable(pengaturan, `Konawe, ${tahunIni()}`, 'Tim Pemeriksa / Pengurus Barang')
       ]
     }]
   });
@@ -706,7 +707,7 @@ export async function exportSuratUsulanDocx(pengaturan: PengaturanSekolah, surat
         ...createKopSurat(pengaturan),
         new Paragraph({
           alignment: AlignmentType.RIGHT,
-          children: [new TextRun({ text: `Konawe, ${surat.tanggalSurat || '2026'}`, size: 20, font: 'Times New Roman' })]
+          children: [new TextRun({ text: `Konawe, ${surat.tanggalSurat || tahunIni()}`, size: 20, font: 'Times New Roman' })]
         }),
         new Paragraph({
           children: [
@@ -739,7 +740,7 @@ export async function exportSuratUsulanDocx(pengaturan: PengaturanSekolah, surat
             })
           ]
         }),
-        createSignatureTable(pengaturan, `Konawe, ${surat.tanggalSurat || '2026'}`)
+        createSignatureTable(pengaturan, `Konawe, ${surat.tanggalSurat || tahunIni()}`)
       ]
     }]
   });
@@ -749,7 +750,7 @@ export async function exportSuratUsulanDocx(pengaturan: PengaturanSekolah, surat
 }
 
 // 8. EXPORT BA PENGHAPUSAN / PEMUSNAHAN DOCX
-export async function exportBaPenghapusanDocx(pengaturan: PengaturanSekolah, items: BaPenghapusanItem[], nomorBa: string = '045/BA-MUSNAH/SMA.17/2026') {
+export async function exportBaPenghapusanDocx(pengaturan: PengaturanSekolah, items: BaPenghapusanItem[], nomorBa: string = `045/BA-MUSNAH/SMA.17/${tahunIni()}`) {
   const tableRows: TableRow[] = [
     new TableRow({
       tableHeader: true,
@@ -806,7 +807,7 @@ export async function exportBaPenghapusanDocx(pengaturan: PengaturanSekolah, ite
           rows: tableRows
         }),
         new Paragraph({ spacing: { after: 300 }, children: [] }),
-        createSignatureTable(pengaturan, 'Konawe, 2026', 'Saksi Tim Penghapusan')
+        createSignatureTable(pengaturan, `Konawe, ${tahunIni()}`, 'Saksi Tim Penghapusan')
       ]
     }]
   });
@@ -865,7 +866,7 @@ export async function exportAlatPeragaDocx(pengaturan: PengaturanSekolah, items:
           rows: tableRows
         }),
         new Paragraph({ spacing: { after: 300 }, children: [] }),
-        createSignatureTable(pengaturan, 'Konawe, 2026', 'Kepala Laboratorium / Sarpras')
+        createSignatureTable(pengaturan, `Konawe, ${tahunIni()}`, 'Kepala Laboratorium / Sarpras')
       ]
     }]
   });
@@ -923,7 +924,7 @@ export async function exportBukuPerpusDocx(pengaturan: PengaturanSekolah, items:
           rows: tableRows
         }),
         new Paragraph({ spacing: { after: 300 }, children: [] }),
-        createSignatureTable(pengaturan, 'Konawe, 2026', 'Kepala Perpustakaan')
+        createSignatureTable(pengaturan, `Konawe, ${tahunIni()}`, 'Kepala Perpustakaan')
       ]
     }]
   });
@@ -973,7 +974,7 @@ export async function exportJadwalLabDocx(pengaturan: PengaturanSekolah, items: 
           alignment: AlignmentType.CENTER,
           spacing: { after: 200 },
           children: [
-            new TextRun({ text: 'SEMESTER GANJIL TAHUN PELAJARAN 2026/2027', bold: true, size: 20, font: 'Times New Roman' })
+            new TextRun({ text: `SEMESTER ${semesterSekolah().toUpperCase()} TAHUN PELAJARAN ${tahunAjaran()}`, bold: true, size: 20, font: 'Times New Roman' })
           ]
         }),
         new Table({
@@ -981,7 +982,7 @@ export async function exportJadwalLabDocx(pengaturan: PengaturanSekolah, items: 
           rows: tableRows
         }),
         new Paragraph({ spacing: { after: 300 }, children: [] }),
-        createSignatureTable(pengaturan, 'Konawe, 2026', 'Kepala Laboratorium Komputer/IPA')
+        createSignatureTable(pengaturan, `Konawe, ${tahunIni()}`, 'Kepala Laboratorium Komputer/IPA')
       ]
     }]
   });

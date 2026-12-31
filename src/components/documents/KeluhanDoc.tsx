@@ -1,3 +1,4 @@
+import { tahunAjaran } from '../../utils/periode';
 import React, { useState } from 'react';
 import { KeluhanSarpras, PengaturanSekolah, StatusKeluhan, UrgensiKeluhan, MasterRuang, StandardRuang } from '../../types';
 import { SULTRA_LOGO_BASE64, SCHOOL_LOGO_BASE64 } from '../../assets/logoBase64';
@@ -250,7 +251,7 @@ export default function KeluhanDoc({ pengaturan, keluhanList, onRefresh, masterR
     doc.text('BUKU REGISTER KELUHAN & PENANGANAN KERUSAKAN SARPRAS', 148, 38, { align: 'center' });
     doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Tahun Ajaran 2025/2026 | Dicetak pada: ${todayStr}`, 148, 43, { align: 'center' });
+    doc.text(`Tahun Ajaran ${tahunAjaran()} | Dicetak pada: ${todayStr}`, 148, 43, { align: 'center' });
 
     // AutoTable
     const tableRows = filteredList.map((item, idx) => [

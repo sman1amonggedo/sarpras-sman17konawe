@@ -1,3 +1,4 @@
+import { tahunIni } from '../utils/periode';
 import React, { useState } from 'react';
 import { Aset, Peminjaman, PengaturanSekolah } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
@@ -64,7 +65,7 @@ export default function PeminjamanTab({
       const num = parseInt(parts[parts.length - 1] || '0', 10);
       return !isNaN(num) && num > max ? num : max;
     }, 0);
-    const nextLoanId = `PIN-2026-${String(Math.max(peminjamans.length + 1, maxSeq + 1)).padStart(4, '0')}`;
+    const nextLoanId = `PIN-${tahunIni()}-${String(Math.max(peminjamans.length + 1, maxSeq + 1)).padStart(4, '0')}`;
 
     // Aset yang masih punya stok fisik tersedia
     const availableAsets = asets.filter(a => a.kondisi !== 'Dihapuskan' && getAvailableStock(a.id) > 0);

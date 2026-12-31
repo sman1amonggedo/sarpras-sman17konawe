@@ -331,7 +331,7 @@ export default function ProgramKerjaDoc({ pengaturan, initialData }: Props) {
     doc.text('Mengetahui,', colLeft, signY);
     doc.text('Kepala Sekolah', colLeft, signY + 4);
 
-    doc.text(`Konawe, ${progja.tanggalPengesahan || 'Juli 2026'}`, colRight, signY);
+    doc.text(`Konawe, ${progja.tanggalPengesahan || `Juli ${progja.tahunPelajaran.slice(0, 4)}`}`, colRight, signY);
     doc.text('Wakasek Sarana Prasarana', colRight, signY + 4);
 
     const signNameY = signY + 22;
@@ -457,7 +457,7 @@ export default function ProgramKerjaDoc({ pengaturan, initialData }: Props) {
               <label className="block text-xs font-bold text-slate-700 mb-1">Tanggal Pengesahan</label>
               <input
                 type="text"
-                value={progja.tanggalPengesahan || 'Juli 2026'}
+                value={progja.tanggalPengesahan || `Juli ${progja.tahunPelajaran.slice(0, 4)}`}
                 onChange={e => saveToStorage({ ...progja, tanggalPengesahan: e.target.value })}
                 className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500/30"
               />
@@ -814,7 +814,7 @@ export default function ProgramKerjaDoc({ pengaturan, initialData }: Props) {
             </div>
 
             <div className="text-right space-y-1">
-              <p className="text-slate-600">{pengaturan.lokasiTandaTangan || 'Amonggedo'}, {progja.tanggalPengesahan || 'Juli 2026'}</p>
+              <p className="text-slate-600">{pengaturan.lokasiTandaTangan || 'Amonggedo'}, {progja.tanggalPengesahan || `Juli ${progja.tahunPelajaran.slice(0, 4)}`}</p>
               <p className="font-bold text-slate-800">Wakasek Sarana dan Prasarana</p>
               <div className="h-14"></div>
               <p className="font-bold underline text-slate-900 text-sm tracking-wide">{pengaturan.namaPetugasSarpras}</p>

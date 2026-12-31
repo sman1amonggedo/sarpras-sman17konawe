@@ -1,3 +1,4 @@
+import { tahunAjaran, bulanTahun } from '../../utils/periode';
 import React, { useState } from 'react';
 import { JadwalPemeliharaanItem, RiwayatPemeliharaanItem } from '../../types/dokumenSarpras';
 import { PengaturanSekolah, MasterRuang, StandardRuang } from '../../types';
@@ -257,7 +258,7 @@ export default function PemeliharaanDoc({ pengaturan, initialJadwal, initialRiwa
       doc.setFontSize(12);
       doc.text('JADWAL PEMELIHARAAN RUTIN SARANA DAN PRASARANA', centerX, 37, { align: 'center' });
       doc.setFontSize(10);
-      doc.text('TAHUN PELAJARAN 2026/2027', centerX, 42, { align: 'center' });
+      doc.text(`TAHUN PELAJARAN ${tahunAjaran()}`, centerX, 42, { align: 'center' });
       doc.setFont('times', 'italic');
       doc.setFontSize(8);
       doc.text('Matriks Pemeliharaan Berkala Fasilitas Pendidikan & Gedung Sekolah', centerX, 46.5, { align: 'center' });
@@ -315,7 +316,7 @@ export default function PemeliharaanDoc({ pengaturan, initialJadwal, initialRiwa
       doc.setFontSize(12);
       doc.text('KARTU RIWAYAT PEMELIHARAAN & LOG PERBAIKAN ASET', centerX, 37, { align: 'center' });
       doc.setFontSize(10);
-      doc.text('TAHUN PELAJARAN 2026/2027', centerX, 42, { align: 'center' });
+      doc.text(`TAHUN PELAJARAN ${tahunAjaran()}`, centerX, 42, { align: 'center' });
       doc.setFont('times', 'italic');
       doc.setFontSize(8);
       doc.text('Bukti Operasional Pemeliharaan Sarpras Sesuai SOP Kedinasan', centerX, 46.5, { align: 'center' });
@@ -388,7 +389,7 @@ export default function PemeliharaanDoc({ pengaturan, initialJadwal, initialRiwa
     doc.text('Mengetahui,', colLeft, signY);
     doc.text('Kepala Sekolah', colLeft, signY + 4);
 
-    doc.text('Konawe, 2026', colRight, signY);
+    doc.text(`Konawe, ${bulanTahun()}`, colRight, signY);
     doc.text('Wakasek Sarana Prasarana', colRight, signY + 4);
 
     const signNameY = signY + 22;
@@ -701,7 +702,7 @@ export default function PemeliharaanDoc({ pengaturan, initialJadwal, initialRiwa
                   JADWAL PEMELIHARAAN RUTIN SARANA DAN PRASARANA
                 </h2>
                 <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide font-serif">
-                  TAHUN PELAJARAN 2026/2027
+                  TAHUN PELAJARAN {tahunAjaran()}
                 </h3>
                 <p className="text-xs text-slate-600 italic font-serif mt-0.5">
                   Matriks Pemeliharaan Berkala Fasilitas Pendidikan & Gedung Sekolah
@@ -795,7 +796,7 @@ export default function PemeliharaanDoc({ pengaturan, initialJadwal, initialRiwa
                   KARTU RIWAYAT PEMELIHARAAN & LOG PERBAIKAN ASET
                 </h2>
                 <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide font-serif">
-                  TAHUN PELAJARAN 2026/2027
+                  TAHUN PELAJARAN {tahunAjaran()}
                 </h3>
                 <p className="text-xs text-slate-600 italic font-serif mt-0.5">
                   Bukti Operasional Pemeliharaan Sarpras Sesuai SOP Kedinasan
@@ -877,7 +878,7 @@ export default function PemeliharaanDoc({ pengaturan, initialJadwal, initialRiwa
             </div>
 
             <div className="text-right space-y-1">
-              <p className="text-slate-600">{pengaturan.lokasiTandaTangan || 'Amonggedo'}, Juli 2026</p>
+              <p className="text-slate-600">{pengaturan.lokasiTandaTangan || 'Amonggedo'}, {bulanTahun()}</p>
               <p className="font-bold text-slate-800">Wakasek Sarana dan Prasarana</p>
               <div className="h-14"></div>
               <p className="font-bold underline text-slate-900 text-sm tracking-wide">{pengaturan.namaPetugasSarpras}</p>
