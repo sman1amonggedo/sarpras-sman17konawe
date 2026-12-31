@@ -16,6 +16,7 @@ import { localDate } from './utils/localDate';
 import { tahunIni } from './utils/periode';
 import { golonganKib } from './utils/kib';
 import { urutanId } from './utils/asetKolom';
+import { hargaSisa } from './utils/hargaAset';
 import QRScanner from './components/QRScanner';
 import SyncStatusBadge from './components/SyncStatusBadge';
 import { getPendingSyncCount } from './syncQueue';
@@ -425,6 +426,7 @@ export default function App() {
         return {
           ...a,
           jumlah: sisa,
+          hargaPerolehan: hargaSisa(a, sisa),
           kondisi: sisa === 0 ? ('Dihapuskan' as any) : a.kondisi
         };
       }

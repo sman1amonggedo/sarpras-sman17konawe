@@ -9,6 +9,7 @@ import { FileText, Printer, FileSpreadsheet, Download, Info, CheckCircle, Databa
 
 import { SULTRA_LOGO_BASE64, SCHOOL_LOGO_BASE64 } from '../assets/logoBase64';
 import { asetUntukLaporan } from '../utils/asetKolom';
+import { hargaTotal, hargaPerUnit } from '../utils/hargaAset';
 import { getKibConfig, formatAsetKibRow, getKirConfig, formatKirRow } from '../utils/kibReportHelper';
 import BlankoKibDoc from './documents/BlankoKibDoc';
 import { localDate } from '../utils/localDate';
@@ -256,7 +257,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
   });
 
   const totalUnitKib = kibAsets.reduce((sum, a) => sum + (Number(a.jumlah) || 0), 0);
-  const totalNilaiKib = kibAsets.reduce((sum, a) => sum + ((Number(a.hargaPerolehan) || 0) * (Number(a.jumlah) || 1)), 0);
+  const totalNilaiKib = kibAsets.reduce((sum, a) => sum + hargaTotal(a), 0);
 
   const exportKibCSV = () => {
     const kibConf = getKibConfig(selectedKibType);
@@ -315,7 +316,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
   });
 
   const totalUnitBibi = bibiAsets.reduce((sum, a) => sum + (Number(a.jumlah) || 0), 0);
-  const totalNilaiBibi = bibiAsets.reduce((sum, a) => sum + ((Number(a.hargaPerolehan) || 0) * (Number(a.jumlah) || 1)), 0);
+  const totalNilaiBibi = bibiAsets.reduce((sum, a) => sum + hargaTotal(a), 0);
 
   const exportBibiCSV = () => {
     const headers = [
@@ -336,8 +337,6 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
     ];
 
     const rows = bibiAsets.map((a, idx) => {
-      const hargaSatuan = Number(a.hargaPerolehan) || 0;
-      const totalHarga = hargaSatuan * (Number(a.jumlah) || 1);
       return [
         idx + 1,
         `"${a.tanggalRegister || '-'}"`,
@@ -350,8 +349,8 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
         `"${(a.nomorBuktiPerolehan || 'BAST / Faktur').replace(/"/g, '""')}"`,
         `"${(a.sumberDana || 'BOS Reguler').replace(/"/g, '""')}"`,
         `"${a.kondisi}"`,
-        hargaSatuan,
-        totalHarga,
+        hargaPerUnit(a),
+        hargaTotal(a),
         `"${(`${a.ruangLokasi}${a.serialNumber ? ' (SN: ' + a.serialNumber + ')' : ''}`).replace(/"/g, '""')}"`
       ];
     });
@@ -533,7 +532,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
       });
 
       const totalUnit = bibiAsets.reduce((sum, a) => sum + (Number(a.jumlah) || 0), 0);
-      const totalNilai = bibiAsets.reduce((sum, a) => sum + ((Number(a.hargaPerolehan) || 0) * (Number(a.jumlah) || 1)), 0);
+      const totalNilai = bibiAsets.reduce((sum, a) => sum + hargaTotal(a), 0);
 
       autoTable(doc, {
         startY: 50,
@@ -549,7 +548,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
           'Bukti Dokumen',
           'Asal Usul (Dana)',
           'Kondisi',
-          'Harga Satuan (Rp)',
+          'Harga Total (Rp)',
           'Ruang / Keterangan'
         ]],
         body: tableRows.length > 0 ? tableRows : [['-', '-', '-', 'Tidak ada data barang inventaris.', '-', '-', '-', '-', '-', '-', '-', '-', '-']],
@@ -1639,7 +1638,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
                     <span>Format Regulasi Resmi</span>
                   </p>
                   <p className="text-[9px] text-indigo-900 leading-normal">
-                    Format Buku Induk mencakup 13 kolom baku (No, Tgl Buku, Kode Barang, Nama Barang, Merk/Tipe, Jumlah, Satuan, Tahun, Bukti Dokumen, Asal Usul, Kondisi, Harga Satuan, Ruang/Ket) lengkap dengan Kop Dinas Provinsi & pengesahan Kepala Sekolah.
+                    Format Buku Induk mencakup 13 kolom baku (No, Tgl Buku, Kode Barang, Nama Barang, Merk/Tipe, Jumlah, Satuan, Tahun, Bukti Dokumen, Asal Usul, Kondisi, Harga Total, Ruang/Ket) lengkap dengan Kop Dinas Provinsi & pengesahan Kepala Sekolah.
                   </p>
                 </div>
               </motion.div>
@@ -2252,7 +2251,7 @@ export default function LaporanTab({ asets, pemusnahans, pengaturan, auditLogs =
                           <th className="border border-slate-700 py-1.5 px-2 text-left">Bukti Dokumen</th>
                           <th className="border border-slate-700 py-1.5 px-2 text-left">Asal Usul</th>
                           <th className="border border-slate-700 py-1.5 px-1">Kond</th>
-                          <th className="border border-slate-700 py-1.5 px-2 text-right">Harga Satuan (Rp)</th>
+                          <th className="border border-slate-700 py-1.5 px-2 text-right">Harga Total (Rp)</th>
                           <th className="border border-slate-700 py-1.5 px-2 text-left">Ruang / Keterangan</th>
                         </tr>
                         <tr className="bg-slate-200 text-slate-700 font-sans text-[9px] text-center font-semibold">

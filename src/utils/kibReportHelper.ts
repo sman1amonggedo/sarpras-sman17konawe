@@ -1,3 +1,4 @@
+import { hargaTotal, hargaPerUnit } from './hargaAset';
 import { Aset } from '../types';
 
 export interface KibTableConfig {
@@ -640,8 +641,8 @@ const isiBuku = (a: Aset): string => {
 };
 
 export function formatAsetKibRow(a: Aset, idx: number, kibType: string, isForPdf: boolean = true): string[] {
-  const hargaSatuan = Number(a.hargaPerolehan) || 0;
-  const totalHarga = hargaSatuan * (Number(a.jumlah) || 1);
+  const hargaSatuan = hargaPerUnit(a);
+  const totalHarga = hargaTotal(a);
   const regNo = a.serialNumber || `REG-${a.id.replace(/[^0-9]/g, '') || idx + 1}`;
 
   const formatRp = (num: number) => {
@@ -973,7 +974,7 @@ export function formatKirRow(
   const thn = String(a.tahunPerolehan || '-');
   const vol = String(a.jumlah || 1);
   const sat = a.satuan || 'Unit';
-  const totalHarga = (a.hargaPerolehan || 0) * (a.jumlah || 1);
+  const totalHarga = hargaTotal(a);
   const hargaStr = totalHarga > 0 
     ? (isForPdf ? `Rp ${totalHarga.toLocaleString('id-ID')}` : String(totalHarga))
     : '-';

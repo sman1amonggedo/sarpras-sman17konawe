@@ -61,7 +61,7 @@ export interface Aset {
   catatan?: string;
   tanggalRegister?: string;
   serialNumber?: string;
-  hargaPerolehan?: number;
+  hargaPerolehan?: number; // harga TOTAL semua unit, bukan harga satuan (lihat utils/hargaAset.ts)
   // Fisik aset ditemukan saat pengecekan/opname atau tidak. Kalau 'Tidak', field detail lain
   // (kondisi, foto, dll) tidak relevan diisi - sama seperti pola di Opname Fisik BMD 2026.
   ditemukan?: 'Ya' | 'Tidak';

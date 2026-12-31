@@ -1,5 +1,6 @@
 import { tahunIni } from '../utils/periode';
 import { samakanKolomKib, kolomDariFormulir } from '../utils/asetKolom';
+import { hargaPerUnit } from '../utils/hargaAset';
 import React, { useState, useRef, useEffect } from 'react';
 import { Aset, KategoriAset, KondisiAset, StandardRuang, LogPemusnahan, LogPemeliharaan, PengaturanSekolah, MasterRuang } from '../types';
 import { searchMasterKodeBmd, MasterKodeBmd } from '../data/masterKodeBmd';
@@ -3134,7 +3135,7 @@ export default function AsetTab({
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Harga Perolehan Satuan (Rp) <span className="text-slate-400 font-normal">(opsional)</span>
+                        Harga Total Semua Unit (Rp) <span className="text-slate-400 font-normal">(opsional)</span>
                       </label>
                       <input
                         type="number"
@@ -3152,6 +3153,13 @@ export default function AsetTab({
                         placeholder="Contoh: 7500000"
                         className={`w-full text-xs px-3 py-2 bg-white border ${formErrors.hargaPerolehan ? 'border-rose-500 ring-2 ring-rose-200 bg-rose-50/30' : 'border-slate-200'} rounded-lg focus:outline-none font-semibold text-emerald-700`}
                       />
+                      {Number(currentAset.jumlah) > 1 && (
+                        <p className="text-[10px] text-slate-500 mt-1">
+                          {Number(currentAset.hargaPerolehan) > 0
+                            ? `Untuk ${currentAset.jumlah} unit, sekitar Rp ${hargaPerUnit(currentAset as Aset).toLocaleString('id-ID')} per unit.`
+                            : `Isi harga untuk ${currentAset.jumlah} unit sekaligus, bukan harga satu unit.`}
+                        </p>
+                      )}
                       {formErrors.hargaPerolehan && (
                         <p className="text-[10px] text-rose-600 font-semibold mt-1 flex items-center gap-1">
                           <AlertCircle size={12} className="shrink-0" />

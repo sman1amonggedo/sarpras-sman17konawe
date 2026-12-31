@@ -112,7 +112,7 @@ export const KIB_CONFIGS: Record<KibType, KibTemplateConfig> = {
       { key: 'tahunPerolehan', label: 'Tahun Pembelian / Perolehan', required: true, type: 'number', example: '2024' },
       { key: 'jumlah', label: 'Jumlah Unit', required: true, type: 'number', example: '1' },
       { key: 'satuan', label: 'Satuan', example: 'Unit' },
-      { key: 'hargaPerolehan', label: 'Harga Satuan (Rp)', type: 'number', example: '8500000' },
+      { key: 'hargaPerolehan', label: 'Harga Total (Rp)', type: 'number', example: '8500000' },
       { key: 'kondisi', label: 'Kondisi Barang', type: 'select', options: ['Baik', 'Rusak Ringan', 'Rusak Berat'], example: 'Baik' },
       { key: 'ruangLokasi', label: 'Lokasi Penempatan Ruangan', required: true, example: 'Laboratorium Komputer' },
       { key: 'sumberDana', label: 'Sumber Dana', example: 'BOS Reguler' },
@@ -182,7 +182,7 @@ export const KIB_CONFIGS: Record<KibType, KibTemplateConfig> = {
         tahunPerolehan: 2022,
         jumlah: 30,
         satuan: 'Set',
-        hargaPerolehan: 450000,
+        hargaPerolehan: 13500000, // total 30 unit
         kondisi: 'Baik',
         ruangLokasi: 'Ruang Kelas X',
         sumberDana: 'DAK Fisik Pendidikan',
@@ -349,7 +349,7 @@ export const KIB_CONFIGS: Record<KibType, KibTemplateConfig> = {
       { key: 'tahunPerolehan', label: 'Tahun Pengadaan / Perolehan', required: true, type: 'number', example: '2023' },
       { key: 'jumlah', label: 'Jumlah (Eks / Buah / Set)', required: true, type: 'number', example: '45' },
       { key: 'satuan', label: 'Satuan', example: 'Eksemplar' },
-      { key: 'hargaPerolehan', label: 'Harga Satuan (Rp)', type: 'number', example: '35000' },
+      { key: 'hargaPerolehan', label: 'Harga Total (Rp)', type: 'number', example: '1280000' },
       { key: 'kondisi', label: 'Kondisi Fisik', type: 'select', options: ['Baik', 'Rusak Ringan', 'Rusak Berat'], example: 'Baik' },
       { key: 'ruangLokasi', label: 'Lokasi Penempatan Ruangan', required: true, example: 'Ruang Perpustakaan' },
       { key: 'sumberDana', label: 'Sumber Dana', example: 'BOS Reguler' },
@@ -369,7 +369,7 @@ export const KIB_CONFIGS: Record<KibType, KibTemplateConfig> = {
         tahunPerolehan: 2023,
         jumlah: 40,
         satuan: 'Eksemplar',
-        hargaPerolehan: 32000,
+        hargaPerolehan: 1280000, // total 40 eksemplar
         kondisi: 'Baik',
         ruangLokasi: 'Ruang Perpustakaan',
         sumberDana: 'BOS Reguler',
@@ -388,7 +388,7 @@ export const KIB_CONFIGS: Record<KibType, KibTemplateConfig> = {
         tahunPerolehan: 2022,
         jumlah: 2,
         satuan: 'Unit',
-        hargaPerolehan: 350000,
+        hargaPerolehan: 700000, // total 2 unit
         kondisi: 'Baik',
         ruangLokasi: 'Laboratorium IPA / Biologi / Kimia',
         sumberDana: 'BOS Reguler',
@@ -690,6 +690,9 @@ export function processImportedKibRows(
 
   const validAsets: Aset[] = [];
   const warnings: string[] = [];
+  if (rows[0].some(l => /harga.*satuan/i.test(l))) {
+    warnings.push('Judul kolom di file ini masih "Harga Satuan". Aplikasi membaca angkanya sebagai harga TOTAL semua unit. Periksa barang yang jumlahnya lebih dari 1.');
+  }
   let skippedCount = 0;
 
   // Lacak sequence tertinggi saat ini untuk penomoran otomatis

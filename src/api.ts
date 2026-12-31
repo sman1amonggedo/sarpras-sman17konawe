@@ -1,3 +1,4 @@
+import { hargaSisa } from './utils/hargaAset';
 import { Aset, Peminjaman, LogPemusnahan, LogPemeliharaan, OpnameEntry, OpnameMasterItem, PengaturanSekolah, DEFAULT_PENGATURAN, BarangHabisPakai, PengambilanBHP, PenambahanBHP, AuditLog, MasterRuang, DEFAULT_MASTER_RUANGS, KeluhanSarpras } from './types';
 import {
   isFirebaseClientConfigured,
@@ -210,6 +211,7 @@ export const api = {
         currentAset.jumlah = 0;
       } else {
         // Pemusnahan sebagian (parsial): kurangi stok aset tanpa menghapus seluruh unit yang masih aktif
+        currentAset.hargaPerolehan = hargaSisa(currentAset, sisaKuantitas);
         currentAset.jumlah = sisaKuantitas;
       }
       currentAset.updatedAt = new Date().toISOString();
